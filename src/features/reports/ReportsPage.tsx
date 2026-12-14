@@ -20,7 +20,7 @@ export default function ReportsPage() {
   const sub = `${def.label} · ${db.settings.institution.name} · generated ${new Date().toLocaleDateString('en-IN')}`;
   return (
     <div>
-      <PageHeader title="Reports" subtitle="All reports are calculated from the current demo records" actions={<>
+      <PageHeader title="Reports" subtitle="All reports are calculated from your current records" actions={<>
         <Button variant="secondary" icon={<Download size={16} />} onClick={() => downloadCSV(def.label.replace(/\W+/g, '_'), rep.headers, rep.rows)}>CSV</Button>
         <Button variant="secondary" icon={<FileText size={16} />} onClick={() => tablePdf(def.label, sub, rep.headers.map(h => h.replace('₹', 'Rs')), rep.rows.map(r => r.map((v, i) => fmt(v, rep.headers[i]))), def.label.replace(/\W+/g, '_'))}>PDF</Button>
         <Button icon={<Printer size={16} />} onClick={() => window.print()}>Print</Button></>} />

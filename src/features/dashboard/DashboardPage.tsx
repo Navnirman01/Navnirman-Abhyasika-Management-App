@@ -40,20 +40,20 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5">
       <InstallPrompt dismissible />
-      <section className="hero-bg relative overflow-hidden rounded-2xl text-white p-4 sm:p-7 flex flex-wrap items-center justify-between gap-3 sm:gap-6">
+      <section className="hero-bg relative overflow-hidden rounded-2xl text-white p-4 sm:p-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-6">
         <div className="hero-lines absolute inset-0 pointer-events-none" />
         <div className="relative min-w-0">
-          <div className="text-[11px] tracking-[.25em] uppercase text-warn">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
-          <h1 className="font-mrd text-3xl sm:text-4xl mt-2">नमस्कार, {staff?.name.split(' ')[0]}</h1>
-          <p className="font-display italic text-white/75 mt-1">{db.settings.institution.tagline} — here is today's picture of {db.settings.institution.nameMr}.</p>
-          <div className="flex flex-wrap gap-2 mt-5">
-            <Link to="/admin/enrollments/new" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-warn text-navy font-semibold text-sm hover:brightness-105"><ClipboardList size={16} />New enrollment</Link>
-            <Link to="/admin/payments" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-white/12 text-white font-medium text-sm hover:bg-white/20"><Wallet size={16} />Record payment</Link>
+          <div className="text-[10px] sm:text-[11px] tracking-[.2em] sm:tracking-[.25em] uppercase text-warn">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+          <h1 className="font-mrd text-[26px] leading-tight sm:text-4xl mt-1.5 sm:mt-2 break-words">नमस्कार, {staff?.name.split(' ')[0]}</h1>
+          <p className="hidden sm:block font-display italic text-white/75 mt-1">{db.settings.institution.tagline} — here is today's picture of {db.settings.institution.nameMr}.</p>
+          <div className="flex gap-2 mt-3.5 sm:mt-5">
+            <Link to="/admin/enrollments/new" className="inline-flex flex-1 sm:flex-none justify-center items-center gap-2 h-10 px-3 sm:px-4 rounded-lg bg-warn text-navy font-semibold text-[13px] sm:text-sm hover:brightness-105"><ClipboardList size={16} />New enrollment</Link>
+            <Link to="/admin/payments" className="inline-flex flex-1 sm:flex-none justify-center items-center gap-2 h-10 px-3 sm:px-4 rounded-lg bg-white/12 text-white font-medium text-[13px] sm:text-sm hover:bg-white/20"><Wallet size={16} />Record payment</Link>
           </div>
         </div>
-        <div className="relative flex items-center gap-5">
-          <svg width="120" height="120" viewBox="0 0 120 120" aria-label={`${all.pct}% desks occupied`}><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.15)" strokeWidth="12" /><circle cx="60" cy="60" r="50" fill="none" stroke="#E99A32" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(all.pct / 100) * 314} 314`} transform="rotate(-90 60 60)" /><text x="60" y="60" textAnchor="middle" fill="#fff" fontSize="26" fontWeight="700" fontFamily="Playfair Display, serif">{all.pct}%</text><text x="60" y="80" textAnchor="middle" fill="rgba(255,255,255,.7)" fontSize="10">occupied</text></svg>
-          <div className="text-sm space-y-1.5"><div><b className="font-display text-xl">{all.available}</b> <span className="text-white/70">desks free</span></div><div><b className="font-display text-xl">{all.reserved}</b> <span className="text-white/70">reserved</span></div><div><b className="font-display text-xl">{todays}</b> <span className="text-white/70">admitted today</span></div></div>
+        <div className="relative flex items-center gap-4 sm:gap-5 pt-3.5 sm:pt-0 border-t border-white/10 sm:border-0">
+          <svg className="w-[76px] h-[76px] sm:w-[120px] sm:h-[120px] shrink-0" viewBox="0 0 120 120" aria-label={`${all.pct}% desks occupied`}><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.15)" strokeWidth="12" /><circle cx="60" cy="60" r="50" fill="none" stroke="#E99A32" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(all.pct / 100) * 314} 314`} transform="rotate(-90 60 60)" /><text x="60" y="60" textAnchor="middle" fill="#fff" fontSize="26" fontWeight="700" fontFamily="Playfair Display, serif">{all.pct}%</text><text x="60" y="80" textAnchor="middle" fill="rgba(255,255,255,.7)" fontSize="10">occupied</text></svg>
+          <div className="flex-1 grid grid-cols-3 gap-2 sm:block sm:space-y-1.5 text-sm">{([[all.available, "desks free"], [all.reserved, "reserved"], [todays, "admitted today"]] as const).map(([n, l]) => <div key={l} className="min-w-0"><b className="font-display text-xl sm:text-xl block sm:inline">{n}</b> <span className="text-white/70 text-[11px] sm:text-sm block sm:inline leading-tight">{l}</span></div>)}</div>
         </div>
       </section>
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">

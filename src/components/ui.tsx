@@ -103,7 +103,7 @@ export function StatCard({ label, value, icon, tone = 'blue', sub }: { label: st
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 mb-3 sm:mb-5">
-      <div className="min-w-0"><h1 className="text-xl sm:text-3xl font-display font-bold text-ink">{title}</h1><span className="gold-rule" />{subtitle && <p className="text-sm text-mute mt-2">{subtitle}</p>}</div>
+      <div className="min-w-0"><h1 className="hidden sm:block text-3xl font-display font-bold text-ink">{title}</h1><span className="gold-rule max-sm:!hidden" />{subtitle && <p className="text-[13px] sm:text-sm text-mute sm:mt-2 leading-snug">{subtitle}</p>}</div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );

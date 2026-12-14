@@ -34,7 +34,7 @@ export default function StudentsPage() {
         <div className="relative col-span-2"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" /><Input className="pl-9" placeholder="Search name, ID, mobile, email, desk" value={q} onChange={e => reset(setQ)(e.target.value)} /></div>
         <Select value={cat} onChange={e => reset(setCat)(e.target.value)}><option value="all">All categories</option>{Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         <Select value={status} onChange={e => reset(setStatus)(e.target.value)}><option value="all">All status</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="nodesk">Active · no desk</option><option value="imported">Imported · not enrolled yet</option></Select>
-        <Select value={pay} onChange={e => reset(setPay)(e.target.value)}><option value="all">All payments</option><option>Paid</option><option>Partially Paid</option><option>Pending</option></Select>
+        <Select className="col-span-2 lg:col-span-1" value={pay} onChange={e => reset(setPay)(e.target.value)}><option value="all">All payments</option><option>Paid</option><option>Partially Paid</option><option>Pending</option></Select>
       </Card>
       <TableCard>
         {rows.length === 0 ? <EmptyState icon={<Users size={22} />} title="No students found" text="Try changing the search or filters." /> : (

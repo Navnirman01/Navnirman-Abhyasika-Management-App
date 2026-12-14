@@ -57,9 +57,9 @@ body { @apply bg-bg text-ink font-sans antialiased; overflow-x: hidden; -webkit-
 @media (max-width: 639px) {
   table.rtable, table.rtable tbody { display: block; width: 100%; }
   table.rtable thead { display: none; }
-  table.rtable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 8px; padding: 10px 12px; border: 1px solid rgb(var(--line)); border-radius: 10px; background: rgb(var(--card)); }
+  table.rtable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; margin: 8px; padding: 10px 12px; border: 1px solid rgb(var(--line)); border-left: 3px solid #3767C8; border-radius: 12px; background: rgb(var(--card)); box-shadow: 0 1px 2px rgba(20,40,75,.05); }
   table.rtable td { display: block; min-width: 0; padding: 0 !important; white-space: normal !important; text-align: left !important; border: 0; font-size: 12.5px; overflow-wrap: anywhere; }
-  table.rtable td:first-child { grid-column: 1 / -1; font-size: 13.5px; padding-bottom: 6px !important; border-bottom: 1px dashed rgb(var(--line)); }
+  table.rtable td:first-child { grid-column: 1 / -1; font-size: 14px; font-weight: 600; padding-bottom: 6px !important; border-bottom: 1px dashed rgb(var(--line)); }
   table.rtable td::before { content: attr(data-label); display: block; color: rgb(var(--mute)); font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 1px; }
   table.rtable td:first-child::before, table.rtable td[data-label=""]::before { display: none; }
   table.rtable td[data-label=""] { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }

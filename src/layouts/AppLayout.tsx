@@ -201,7 +201,7 @@ function useCrumbs() {
   const parts = pathname.split('/').filter(Boolean).slice(1);
   const crumbs: { label: string; to: string }[] = [{ label: 'Home', to: '/admin' }];
   let acc = '/admin';
-  parts.forEach(p => { acc += '/' + p; crumbs.push({ label: TITLES[acc] ?? CATEGORY_LABEL[p as Category] ?? (p === 'new' ? 'New' : p.toUpperCase() === p ? p : p.charAt(0).toUpperCase() + p.slice(1)), to: acc }); });
+  parts.forEach(p => { acc += '/' + p; crumbs.push({ label: TITLES[acc] ?? CATEGORY_LABEL[p as Category] ?? (p === 'new' ? (crumbs[crumbs.length - 1].label === 'Enrollments' ? 'New Enrollment' : 'New') : p.toUpperCase() === p ? p : p.charAt(0).toUpperCase() + p.slice(1)), to: acc }); });
   return crumbs;
 }
 
@@ -257,35 +257,35 @@ export default function AppLayout() {
       <div className="flex-1 min-w-0 flex flex-col paper">
         <header className="sticky top-0 z-30 bg-card/95 backdrop-blur border-b border-line pt-safe no-print">
           <div className="px-3 sm:px-6 h-14 sm:h-16 flex items-center gap-2 sm:gap-4">
-            <button onClick={() => setDrawer(true)} className="lg:hidden p-2 -ml-1 rounded-lg hover:bg-tint" aria-label="Open menu"><Menu size={22} /></button>
+            <button onClick={() => setDrawer(true)} className="lg:hidden w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-xl bg-tint text-navy dark:text-ink active:scale-95 transition" aria-label="Open menu"><Menu size={20} strokeWidth={2.2} /></button>
             <button onClick={togglePin} className="hidden lg:inline-flex p-2 -ml-1 rounded-lg text-mute hover:bg-tint" title={pinned ? 'Collapse sidebar' : 'Lock sidebar open'} aria-label="Toggle sidebar">{pinned ? <PanelLeftClose size={20} /> : <PanelLeftOpen size={20} />}</button>
             <div className="hidden sm:block min-w-0 shrink-0 max-w-56">
               <div className="font-display font-bold text-lg leading-tight truncate">{title}</div>
               <nav className="flex items-center text-[11px] text-mute gap-0.5 truncate">{crumbs.map((c, i) => <span key={c.to} className="flex items-center gap-0.5">{i > 0 && <ChevronRight size={10} />}<Link to={c.to} className="hover:text-brand">{c.label}</Link></span>)}</nav>
             </div>
-            <div className="sm:hidden font-display font-bold text-lg truncate flex-1 min-w-0">{title}</div>
+            <div className="sm:hidden flex-1 min-w-0 leading-tight"><div className="font-display font-bold text-[17px] truncate">{title}</div><div className="flex items-center gap-1.5 text-[11px] text-mute min-w-0"><span className={cx("w-1.5 h-1.5 rounded-full shrink-0", mode === "cloud" ? (saving ? "bg-warn" : "bg-ok") : "bg-warn")} /><span className="truncate">{branch.name} · {mode === "cloud" ? (saving ? "Saving…" : "Live") : "Demo"}</span></div></div>
             <div className="hidden sm:flex flex-1"><GlobalSearch /></div>
-            <div className="flex items-center gap-1 sm:gap-2 ml-auto">
+            <div className="flex items-center gap-1 sm:gap-2 sm:ml-auto shrink-0">
               <span className="hidden xl:block text-xs text-mute mr-1">{today}</span>
-              <Badge tone="blue" className="inline-flex max-w-[28vw] truncate">{branch.name}</Badge>
-              {mode === 'cloud' ? <Badge tone={saving ? 'orange' : 'green'} className="inline-flex">{saving ? 'Saving…' : 'Live · Synced'}</Badge> : <Badge tone="orange" className="hidden sm:inline-flex">Demo Mode</Badge>}
+              <Badge tone="blue" className="hidden sm:inline-flex max-w-[28vw] truncate">{branch.name}</Badge>
+              {mode === 'cloud' ? <Badge tone={saving ? 'orange' : 'green'} className="hidden sm:inline-flex">{saving ? 'Saving…' : 'Live · Synced'}</Badge> : <Badge tone="orange" className="hidden sm:inline-flex">Demo Mode</Badge>}
               {!inst.installed && (inst.canInstall || inst.isIOS) && (
-                <Button size="sm" variant="secondary" icon={<Download size={14} />} onClick={() => (inst.canInstall ? inst.install() : setIosHelp(true))}><span className="hidden sm:inline">Install App</span></Button>
+                <Button size="sm" variant="secondary" className="max-sm:w-9 max-sm:h-9 max-sm:px-0" icon={<Download size={16} />} onClick={() => (inst.canInstall ? inst.install() : setIosHelp(true))}><span className="hidden sm:inline">Install App</span></Button>
               )}
               <Notifications /><ProfileMenu />
             </div>
           </div>
-          <div className="sm:hidden px-3 pb-2"><GlobalSearch /></div>
+          <div className="sm:hidden px-3 pb-2.5"><GlobalSearch /></div>
           {!online && <div className="bg-warn/15 text-[#9a6210] text-xs px-4 py-1.5 flex items-center gap-2 justify-center"><WifiOff size={14} />You're offline — the app keeps working with locally saved demo data.</div>}
         </header>
         <main ref={mainRef} className="flex-1 min-w-0 pl-safe pr-safe"><div className="fade-in max-w-[1600px] mx-auto p-3 sm:p-6 pb-24 lg:pb-6"><Outlet /></div></main>
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur border-t border-line no-print" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="Main">
           <div className="grid grid-cols-5 h-14">
             {[{ to: '/admin', l: 'Home', i: LayoutDashboard, end: true }, { to: '/admin/desks', l: 'Desks', i: Armchair }, { to: '/admin/students', l: 'Students', i: Users }, { to: '/admin/payments', l: 'Payments', i: Wallet }].map(n => (
-              <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors', isActive ? 'text-brand' : 'text-mute')}>
-                {({ isActive }) => (<>{isActive && <span className="absolute top-0 w-8 h-[3px] rounded-b bg-warn" /> }<n.i size={21} strokeWidth={isActive ? 2.4 : 2} />{n.l}</>)}
+              <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('relative flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition-colors', isActive ? 'text-brand font-semibold' : 'text-mute')}>
+                {({ isActive }) => (<><span className={cx('inline-flex items-center justify-center w-12 h-7 rounded-full transition-colors', isActive && 'bg-brand/12')}><n.i size={20} strokeWidth={isActive ? 2.4 : 2} /></span>{n.l}</>)}
               </NavLink>))}
-            <button onClick={() => setDrawer(true)} className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mute" aria-label="More menu"><Grid2x2 size={21} />More</button>
+            <button onClick={() => setDrawer(true)} className="flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-mute" aria-label="More menu"><span className="inline-flex items-center justify-center w-12 h-7 rounded-full"><Grid2x2 size={20} /></span>More</button>
           </div>
         </nav>
       </div>
