@@ -75,3 +75,5 @@ See [supabase/README.md](supabase/README.md). The app now has **only the real st
 * **Automatic sign-out after 15 minutes of no use – computers only.** Phones/tablets (touch devices) stay signed in.
 * Students added through Excel are marked *Imported*. They are **not credited to the person who ran the import**; a staff member
   is credited only for the enrolments they make while signed in (the enrolment form shows "Enrolling as <name>").
+
+<!-- Deployed on Vercel from the main branch. -->
