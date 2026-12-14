@@ -1,0 +1,67 @@
+import { useState } from 'react';
+import { Moon, Plus, RotateCcw, Sun, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useApp } from '../../contexts/AppContext';
+import { Badge, Button, Card, ConfirmDialog, Field, Input, PageHeader, Tabs } from '../../components/ui';
+import { Logo } from '../../components/Logo';
+import * as repo from '../../services/demo/repository';
+import { inr, toPaise } from '../../utils/format';
+import { defaultSettings } from '../../services/demo/seed';
+import { sectionSize } from '../../utils/desks';
+import type { Settings } from '../../types';
+
+type Tab = 'inst' | 'desks' | 'fees' | 'staff' | 'receipt' | 'look' | 'data';
+export default function SettingsPage() {
+  const { db, act, resetDemo, mode } = useApp();
+  const [tab, setTab] = useState<Tab>('inst');
+  const [d, setD] = useState<Settings>(() => structuredClone(db.settings));
+  const [confirm, setConfirm] = useState<null | 'reset' | 'empty'>(null);
+  const save = (msg: string, next = d) => act((x, by) => repo.updateSettings(x, by, next), msg);
+  const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
+  const total = d.desks.general + d.desks.mpsc + d.desks.girls;
+  const inst = (k: keyof Settings['institution'], v: string) => setD({ ...d, institution: { ...d.institution, [k]: v } });
+  return (
+    <div>
+      <PageHeader title="Settings" subtitle="Institution, desks, fees and application preferences" />
+      <Tabs value={tab as string} onChange={t => setTab(t as Tab)} tabs={[{ id: 'inst', label: 'Institution' }, { id: 'desks', label: 'Desks' }, { id: 'fees', label: 'Fees' }, { id: 'staff', label: 'Staff' }, { id: 'receipt', label: 'Receipts' }, { id: 'look', label: 'Appearance' }].concat(mode === 'demo' ? [{ id: 'data', label: 'Demo Data' }] : [])} />
+      <Card className="p-5 mt-4 max-w-3xl">
+        {tab === 'inst' && (<div className="space-y-4">
+          <div className="flex items-center gap-4"><Logo size={64} /><div className="text-sm text-mute">Built-in logo is used on receipts, ID cards and the app.</div></div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Field label="Institution name (English)"><Input value={d.institution.name} onChange={e => inst('name', e.target.value)} /></Field>
+            <Field label="Institution name (Marathi)"><Input className="font-mr" value={d.institution.nameMr} onChange={e => inst('nameMr', e.target.value)} /></Field>
+            <Field label="Tagline"><Input value={d.institution.tagline} onChange={e => inst('tagline', e.target.value)} /></Field>
+            <Field label="Phone"><Input value={d.institution.phone} onChange={e => inst('phone', e.target.value)} /></Field>
+            <Field label="Email" className="sm:col-span-2"><Input type="email" value={d.institution.email} onChange={e => inst('email', e.target.value)} /></Field>
+            <Field label="Address" className="sm:col-span-2"><Input value={d.institution.address} onChange={e => inst('address', e.target.value)} /></Field>
+          </div><Button onClick={() => save('Institution settings saved.')}>Save changes</Button></div>)}
+        {tab === 'desks' && (<div className="space-y-4">
+          <div className="grid sm:grid-cols-3 gap-3">
+            {(['general', 'mpsc', 'girls'] as const).map(c => <Field key={c} label={`${c === 'mpsc' ? 'MPSC' : c[0].toUpperCase() + c.slice(1)} desks`} hint={`${sectionSize(d.desks[c], d.desks.sections)} per section`}><Input type="number" min={0} value={d.desks[c]} onChange={e => setD({ ...d, desks: { ...d.desks, [c]: num(e.target.value) } })} /></Field>)}
+          </div>
+          <div className="grid sm:grid-cols-3 gap-3"><Field label="Total desks (calculated)"><Input readOnly value={total} /></Field><Field label="Sections per category"><Input type="number" min={1} max={6} value={d.desks.sections} onChange={e => setD({ ...d, desks: { ...d.desks, sections: num(e.target.value) } })} /></Field>
+            <Field label="Desk numbering"><Input readOnly value="G001 · M051 · F085 (seat no.)" /></Field></div>
+          <p className="text-xs text-mute">Total always equals General + MPSC + Girls. Desks that are in use cannot be removed. Default distribution: 50 / 34 / 23 = 107 (seats 1–107, as per the floor plan).</p>
+          <div className="flex gap-2"><Button onClick={() => save(`Desk configuration saved — ${total} desks.`)}>Save desk settings</Button><Button variant="secondary" onClick={() => setD({ ...d, desks: { general: 50, mpsc: 34, girls: 23, sections: 1 } })}>Use 50 / 34 / 23</Button></div></div>)}
+        {tab === 'fees' && (<div className="space-y-3">
+          {d.plans.map((p, i) => (
+            <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_64px_84px_36px] sm:grid-cols-[minmax(0,1fr)_90px_110px_auto] gap-2 items-end">
+              <Field label={i === 0 ? 'Plan name' : ''}><Input value={p.name} onChange={e => setD({ ...d, plans: d.plans.map(x => x.id === p.id ? { ...x, name: e.target.value } : x) })} /></Field>
+              <Field label={i === 0 ? 'Months' : ''}><Input type="number" min={1} value={p.months} onChange={e => setD({ ...d, plans: d.plans.map(x => x.id === p.id ? { ...x, months: num(e.target.value) } : x) })} /></Field>
+              <Field label={i === 0 ? 'Price (₹)' : ''}><Input type="number" min={0} value={p.price / 100} onChange={e => setD({ ...d, plans: d.plans.map(x => x.id === p.id ? { ...x, price: toPaise(e.target.value) } : x) })} /></Field>
+              <Button variant="ghost" aria-label="Remove plan" disabled={d.plans.length <= 1} onClick={() => setD({ ...d, plans: d.plans.filter(x => x.id !== p.id) })}><Trash2 size={16} className="text-bad" /></Button>
+            </div>))}
+          <div className="text-xs text-mute">Morning / Evening slots default to 70% of these prices. Preview: {d.plans.map(p => `${p.name} ${inr(p.price)}`).join(' · ')}</div>
+          <div className="flex gap-2"><Button variant="secondary" icon={<Plus size={14} />} onClick={() => setD({ ...d, plans: [...d.plans, { id: 'p' + Date.now(), name: 'New plan', months: 1, price: 100000 }] })}>Add plan</Button><Button onClick={() => save('Fee plans saved.')}>Save fee plans</Button></div></div>)}
+        {tab === 'staff' && (<div className="space-y-3">{db.staff.map(s => <div key={s.id} className="flex items-center justify-between p-3 rounded-xl bg-tint"><div><div className="font-medium">{s.name}</div><div className="text-xs text-mute">{s.role}</div></div>{mode === 'demo' && <Badge tone="orange">Demo</Badge>}</div>)}<Link to="/admin/staff"><Button variant="secondary">Manage staff profiles</Button></Link></div>)}
+        {tab === 'receipt' && (<div className="space-y-4"><Field label="Receipt number prefix" hint={`Example: ${d.receiptPrefix}${new Date().getFullYear()}0001. Applies to new receipts only.`}><Input value={d.receiptPrefix} maxLength={8} onChange={e => setD({ ...d, receiptPrefix: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} /></Field>
+          <div className="text-sm text-mute">Business details on receipts come from the Institution tab.</div><Button disabled={!d.receiptPrefix} onClick={() => save('Receipt settings saved.')}>Save</Button></div>)}
+        {tab === 'look' && (<div className="space-y-4"><div className="grid grid-cols-2 gap-3 max-w-sm">
+          {[false, true].map(m => <button key={String(m)} onClick={() => { setD({ ...d, dark: m }); save(m ? 'Dark mode enabled.' : 'Light mode enabled.', { ...d, dark: m }); }} className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 ${db.settings.dark === m ? 'border-brand bg-tint' : 'border-line'}`}>{m ? <Moon /> : <Sun />}<span className="text-sm font-medium">{m ? 'Dark' : 'Light'}</span></button>)}</div></div>)}
+        {tab === 'data' && (<div className="space-y-4"><p className="text-sm text-mute">All data lives in this browser's localStorage. Nothing is synced to a server.</p>
+          <div className="flex flex-wrap gap-2"><Button variant="secondary" icon={<RotateCcw size={16} />} onClick={() => setConfirm('reset')}>Restore default demo data</Button><Button variant="danger" icon={<Trash2 size={16} />} onClick={() => setConfirm('empty')}>Reset — clear all records</Button></div></div>)}
+      </Card>
+      {confirm && <ConfirmDialog danger title={confirm === 'reset' ? 'Restore default demo data?' : 'Clear all records?'} message={confirm === 'reset' ? 'All your changes will be replaced by the original demo data (107 desks, students, payments…).' : 'Students, enrollments, payments, expenses and logs will be deleted. Desks, staff and settings are kept.'} confirmLabel={confirm === 'reset' ? 'Restore' : 'Clear all'} onClose={() => setConfirm(null)} onConfirm={() => { resetDemo(confirm === 'empty'); setD(structuredClone(defaultSettings())); }} />}
+    </div>
+  );
+}
