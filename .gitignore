@@ -4,3 +4,6 @@ dist
 .env.local
 .env.*.local
 *.log
+
+# Real student data of the library is private: never commit it
+private-data/

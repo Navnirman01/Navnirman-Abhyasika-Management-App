@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Pencil, Phone, UserCheck, UserX, Wallet } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext';
 import { Avatar, Badge, Button, Card, ConfirmDialog, EmptyState, StatCard, Tabs, TableCard } from '../../components/ui';
-import { activeEnrollmentOf, enrollmentFin, staffName, studentFin } from '../../services/demo/selectors';
+import { activeEnrollmentOf, creditName, enrollmentFin, staffName, studentFin } from '../../services/demo/selectors';
 import { CATEGORY_LABEL, fmtDate, inr, SLOT_NAME, monthKey, monthLabel } from '../../utils/format';
 import * as repo from '../../services/demo/repository';
 import StudentFormModal from './StudentFormModal';
@@ -35,10 +35,12 @@ export default function StudentProfilePage() {
         <div className="flex flex-wrap items-center gap-4">
           <Avatar name={s.name} photo={s.photo} size={80} />
           <div className="flex-1 min-w-52">
-            <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-bold">{s.name}</h1><Badge tone={s.active ? (en ? 'green' : 'blue') : 'gray'}>{s.active ? (en ? 'Active' : 'No desk') : 'Inactive'}</Badge></div>
+            <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-bold">{s.name}</h1><Badge tone={s.active ? (en ? 'green' : 'orange') : 'red'}>{s.active ? (en ? 'Active' : 'Waiting for desk') : 'Cancelled'}</Badge></div>
             <div className="text-sm text-mute mt-0.5">{s.id} · {en ? `Desk ${en.deskId} (${CATEGORY_LABEL[en.category]})` : 'No desk assigned'}</div>
             <a href={`tel:${s.mobile}`} className="text-sm text-brand inline-flex items-center gap-1 mt-1"><Phone size={13} />{s.mobile}</a>
-            <div className="text-xs text-mute mt-1">Admission created by <b>{staffName(db, s.createdBy)}</b> on {fmtDate(s.createdAt)}</div>
+            <div className="text-xs text-mute mt-1">{s.imported ? <>Admission date <b>{fmtDate(s.createdAt)}</b> · from existing records</> : <>Admission created by <b>{staffName(db, s.createdBy)}</b> on {fmtDate(s.createdAt)}</>}</div>
+            {!s.active && <div className="text-xs mt-1 text-bad font-medium">Admission cancelled{s.cancelledOn ? <> on {fmtDate(s.cancelledOn)}</> : <> (date not recorded)</>}{s.refund ? <> · Refund: {/^\d+$/.test(s.refund) ? `₹${s.refund}` : s.refund}</> : null}</div>}
+            {s.remark && <div className="text-xs mt-1 text-mute">{s.remark}</div>}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={<Pencil size={15} />} onClick={() => setEdit(true)}>Edit</Button>
@@ -60,7 +62,7 @@ export default function StudentProfilePage() {
           <Card className="p-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <D k="Full name" v={s.name} /><D k="Father's name" v={s.father} /><D k="Mother's name" v={s.mother} /><D k="Mobile" v={s.mobile} /><D k="Alternate mobile" v={s.altMobile} />
             <D k="Email" v={s.email} /><D k="Date of birth" v={s.dob ? fmtDate(s.dob) : ''} /><D k="Gender" v={s.gender === 'F' ? 'Female' : 'Male'} /><D k="Address" v={s.address} /><D k="Education" v={s.education} /><D k="Aadhaar" v={s.aadhaar ? 'XXXX XXXX ' + s.aadhaar.slice(-4) : ''} />
-            <D k="Registered on" v={fmtDate(s.createdAt)} /><D k="Registered by" v={staffName(db, s.createdBy)} />
+            <D k="Registered on" v={fmtDate(s.createdAt)} /><D k="Registered by" v={s.imported ? 'Imported from existing records' : staffName(db, s.createdBy)} />
           </Card>
         )}
         {tab === 'enrollments' && (
@@ -69,7 +71,7 @@ export default function StudentProfilePage() {
               <tbody>{enrs.map(e => { const f = enrollmentFin(db, e.id); return (
                 <tr key={e.id} className="tr"><td className="td">{e.id}</td><td className="td font-semibold">{e.deskId}</td><td className="td">{SLOT_NAME[e.slot]}</td><td className="td">{db.settings.plans.find(p => p.id === e.planId)?.name}</td>
                   <td className="td">{fmtDate(e.startDate)}</td><td className="td">{fmtDate(e.validTill)}</td><td className="td">{inr(e.totalFees)}</td><td className="td text-ok">{inr(f.paid)}</td><td className="td">{inr(f.pending)}</td>
-                  <td className="td"><Badge tone={e.active ? 'green' : 'gray'}>{e.active ? 'Active' : `Ended ${fmtDate(e.endedAt)}`}</Badge></td><td className="td">{staffName(db, e.createdBy)}</td><td className="td">{staffName(db, e.deskAssignedBy)}</td><td className="td">{e.active ? '—' : <span>{fmtDate(e.endedAt)}{e.releaseReason ? <span className="text-mute"> · {e.releaseReason}</span> : null}{e.releasedBy ? <span className="text-mute"> · by {staffName(db, e.releasedBy)}</span> : null}</span>}</td><td className="td"><Button size="sm" variant="secondary" onClick={() => setForm(e.id)}>Print form</Button></td></tr>); })}</tbody></table>)}</TableCard>
+                  <td className="td"><Badge tone={e.active ? 'green' : 'gray'}>{e.active ? 'Active' : `Ended ${fmtDate(e.endedAt)}`}</Badge></td><td className="td">{creditName(db, e.createdBy, e.imported)}</td><td className="td">{creditName(db, e.deskAssignedBy, e.imported)}</td><td className="td">{e.active ? '—' : <span>{fmtDate(e.endedAt)}{e.releaseReason ? <span className="text-mute"> · {e.releaseReason}</span> : null}{e.releasedBy ? <span className="text-mute"> · by {staffName(db, e.releasedBy)}</span> : null}</span>}</td><td className="td"><Button size="sm" variant="secondary" onClick={() => setForm(e.id)}>Print form</Button></td></tr>); })}</tbody></table>)}</TableCard>
         )}
         {tab === 'enrollments' && enrs.some(e => e.renewals?.length) && (
           <Card className="p-4 mt-4"><div className="font-semibold mb-2">Renewal history</div>{enrs.flatMap(e => (e.renewals ?? []).map(r => ({ e, r }))).map(({ e, r }) => <div key={r.id} className="flex flex-wrap justify-between gap-2 text-sm py-1.5 border-b border-line last:border-0"><span>{fmtDate(r.from)} → {fmtDate(r.to)} · {e.deskId}</span><span className="text-mute">{inr(r.fees)} · renewed by {staffName(db, r.by)} on {fmtDate(r.date)}</span></div>)}</Card>

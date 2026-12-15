@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:real": "vite --mode real --port 5180",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

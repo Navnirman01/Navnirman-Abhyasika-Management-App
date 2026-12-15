@@ -13,12 +13,18 @@ export interface Student {
   active: boolean; createdBy: string; createdAt: string;
   /** true = added in bulk from the Excel import (not attributed to the person who ran the import) */
   imported?: boolean;
+  /** Admission cancelled (active = false): the date it was cancelled ("" if not recorded), and the refund note (e.g. "200" or "Forfeited") */
+  cancelledOn?: string; refund?: string;
+  /** Free-text remark, e.g. "Night student · seat W3" */
+  remark?: string;
 }
 export interface Renewal { id: string; date: string; planId: string; from: string; to: string; fees: number; by: string; }
 export interface Enrollment {
   id: string; studentId: string; deskId: string; category: Category; slot: Slot; planId: string;
   totalFees: number; startDate: string; validTill: string; active: boolean; endedAt?: string; releaseReason?: string; releasedBy?: string; renewals?: Renewal[];
   notes: string; createdBy: string; createdAt: string; deskAssignedBy: string;
+  /** true = migrated from the old paper/Excel records, not created by a staff member in this app */
+  imported?: boolean;
 }
 export interface Payment {
   id: string; receiptNo: string; studentId: string; enrollmentId: string; amount: number; date: string;

@@ -158,6 +158,10 @@ create table if not exists public.students (
 );
 -- rows added by the Excel import are marked, so they are not credited to the person who ran the import
 alter table public.students add column if not exists imported boolean not null default false;
+-- cancelled admissions (active = false): when it was cancelled, the refund note, and a free remark
+alter table public.students add column if not exists cancelled_on date;
+alter table public.students add column if not exists refund text not null default '';
+alter table public.students add column if not exists remark text not null default '';
 create index if not exists students_mobile_idx on public.students (mobile);
 create index if not exists students_name_idx   on public.students (lower(name));
 
@@ -181,6 +185,8 @@ create table if not exists public.enrollments (
   desk_assigned_by uuid not null references public.staff_profiles(id),
   check (valid_till >= start_date)
 );
+-- rows migrated from the old records are marked, so they are not credited to any staff member
+alter table public.enrollments add column if not exists imported boolean not null default false;
 create index if not exists enrollments_student_idx on public.enrollments (student_id);
 create index if not exists enrollments_desk_idx    on public.enrollments (desk_id) where active;
 

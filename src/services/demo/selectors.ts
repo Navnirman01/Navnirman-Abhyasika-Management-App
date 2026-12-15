@@ -6,6 +6,8 @@ export interface DeskInfo { desk: Desk; status: DeskStatus; enrollments: Enrollm
 export const activeEnrollments = (db: DB) => db.enrollments.filter(e => e.active);
 export const studentById = (db: DB, id: string): Student | undefined => db.students.find(s => s.id === id);
 export const staffName = (db: DB, id?: string): string => db.staff.find(s => s.id === id)?.name ?? '—';
+/** Who gets the credit for a record: nobody when it was migrated from the old records. */
+export const creditName = (db: DB, id: string | undefined, imported?: boolean): string => (imported ? 'Imported' : staffName(db, id));
 export const activeEnrollmentOf = (db: DB, studentId: string): Enrollment | undefined =>
   db.enrollments.find(e => e.studentId === studentId && e.active);
 

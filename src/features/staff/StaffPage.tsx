@@ -10,7 +10,7 @@ export default function StaffPage() {
   const { db, staff: me, login, act, mode } = useApp(); const cloud = mode === 'cloud'; const [edit, setEdit] = useState<Staff | null>(null); const [add, setAdd] = useState(false);
   const isAdmin = me?.role === 'Super Admin';
   const stat = (id: string) => ({
-    adm: db.students.filter(s => s.createdBy === id && !s.imported).length, enr: db.enrollments.filter(e => e.createdBy === id).length,
+    adm: db.students.filter(s => s.createdBy === id && !s.imported).length, enr: db.enrollments.filter(e => e.createdBy === id && !e.imported).length,
     pay: db.payments.filter(p => p.collectedBy === id), exp: db.expenses.filter(e => e.addedBy === id).length,
   });
   return (

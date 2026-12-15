@@ -63,7 +63,7 @@ export function updateStudent(db: DB, by: string, id: string, s: StudentInput): 
 }
 export function setStudentActive(db: DB, by: string, id: string, active: boolean): Result<void> {
   const st = db.students.find(x => x.id === id) ?? fail('Student not found.');
-  let next: DB = { ...db, students: db.students.map(x => (x.id === id ? { ...x, active } : x)) };
+  let next: DB = { ...db, students: db.students.map(x => (x.id === id ? { ...x, active, ...(active ? { cancelledOn: undefined, refund: undefined } : { cancelledOn: todayStr() }) } : x)) };
   if (!active) {
     const e = activeEnrollmentOf(db, id);
     if (e) next = { ...next, enrollments: next.enrollments.map(x => (x.id === e.id ? { ...x, active: false, endedAt: todayStr() } : x)) };
