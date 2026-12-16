@@ -62,6 +62,11 @@ export function updateStudent(db: DB, by: string, id: string, s: StudentInput): 
   const next = { ...cur, ...s, name: s.name.trim() };
   return { db: addLog({ ...db, students: db.students.map(x => (x.id === id ? next : x)) }, by, 'Student Updated', `Updated profile of ${next.name}`, id), result: next };
 }
+export function removeStudentPhoto(db: DB, by: string, id: string): Result<void> {
+  const st = db.students.find(x => x.id === id) ?? fail('Student not found.');
+  if (!st.photo) fail('This student has no photo.');
+  return { db: addLog({ ...db, students: db.students.map(x => (x.id === id ? { ...x, photo: '' } : x)) }, by, 'Photo Deleted', `Deleted the photo of ${st.name}`, id), result: undefined };
+}
 export function setStudentActive(db: DB, by: string, id: string, active: boolean, refundDeposit?: boolean): Result<true> {
   const st = db.students.find(x => x.id === id) ?? fail('Student not found.');
   let next: DB = { ...db, students: db.students.map(x => (x.id === id ? { ...x, active, ...(active ? { cancelledOn: undefined, refund: undefined } : { cancelledOn: todayStr(), ...(refundDeposit === undefined ? {} : { refund: refundDeposit ? String((lastDeposit(db, id)) / 100) : 'Forfeited' }) }) } : x)) };
