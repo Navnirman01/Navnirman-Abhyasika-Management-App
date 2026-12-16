@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, ShieldCheck } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext';
-import { Avatar, Badge, Button, Card, Field, Input, Modal, PageHeader, Select } from '../../components/ui';
+import { Avatar, Badge, Button, Card, ConfirmDialog, Field, Input, Modal, PageHeader, Select } from '../../components/ui';
 import * as repo from '../../services/demo/repository';
 import { inr } from '../../utils/format';
 import type { Role, Staff } from '../../types';
@@ -39,11 +39,26 @@ export default function StaffPage() {
 function EditStaff({ s, onClose, act }: { s: Staff; onClose: () => void; act: ReturnType<typeof useApp>['act'] }) {
   const { resetStaffPassword, staff: me, toast } = useApp(); const [pw, setPw] = useState('');
   const [name, setName] = useState(s.name); const [role, setRole] = useState<Role>(s.role); const [active, setActive] = useState(s.active !== false); const cloud = useApp().mode === 'cloud';
-  return (
-    <Modal title="Edit staff profile" size="sm" onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => { if (act((d, by) => repo.updateStaff(d, by, s.id, { name, role, active: cloud ? active : undefined }), 'Staff updated.')) onClose(); }}>Save</Button></>}>
-      <div className="space-y-3"><Field label="Name"><Input value={name} onChange={e => setName(e.target.value)} /></Field><Field label="Role"><Select value={role} onChange={e => setRole(e.target.value as Role)}>{['Super Admin', 'Manager', 'Staff'].map(r => <option key={r}>{r}</option>)}</Select></Field>{cloud && <Field label="Access"><Select value={active ? "1" : "0"} onChange={e => setActive(e.target.value === "1")}><option value="1">Active — can sign in</option><option value="0">Disabled / pending approval</option></Select></Field>}{cloud && me?.role === 'Super Admin' && <Field label="Set new password" hint="Leave empty to keep the current password · min 6 characters"><div className="flex gap-2"><Input type="text" autoComplete="off" value={pw} onChange={e => setPw(e.target.value)} /><Button variant="secondary" disabled={pw.length < 6} onClick={async () => { const m = await resetStaffPassword(s.id, pw); if (m) toast('err', m); else { toast('ok', 'Password changed.'); setPw(''); } }}>Change</Button></div></Field>}</div>
+  const [ask, setAsk] = useState(false); const [busy, setBusy] = useState(false);
+  const canPw = cloud && me?.role === 'Super Admin';
+  const saveProfile = () => { if (act((d, by) => repo.updateStaff(d, by, s.id, { name, role, active: cloud ? active : undefined }), 'Staff updated.')) onClose(); };
+  // a password is only changed after the Super Admin confirms in a dialog
+  const askConfirm = (): boolean => { if (pw.length < 6) { toast('err', 'Password must be at least 6 characters.'); return false; } setAsk(true); return true; };
+  const doChange = async (thenSave: boolean) => {
+    setBusy(true); const m = await resetStaffPassword(s.id, pw); setBusy(false); setAsk(false);
+    if (m) { toast('err', m); return; }
+    toast('ok', 'Password changed. ' + (s.id === me?.id ? 'Your other devices are signed out.' : s.name + ' is signed out on all devices.')); setPw('');
+    if (thenSave) saveProfile();
+  };
+  return (<>
+    <Modal title="Edit staff profile" size="sm" onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={() => { if (canPw && pw.length > 0) askConfirm(); else saveProfile(); }}>Save</Button></>}>
+      <div className="space-y-3"><Field label="Name"><Input value={name} onChange={e => setName(e.target.value)} /></Field><Field label="Role"><Select value={role} onChange={e => setRole(e.target.value as Role)}>{['Super Admin', 'Manager', 'Staff'].map(r => <option key={r}>{r}</option>)}</Select></Field>{cloud && <Field label="Access"><Select value={active ? "1" : "0"} onChange={e => setActive(e.target.value === "1")}><option value="1">Active — can sign in</option><option value="0">Disabled / pending approval</option></Select></Field>}
+        {canPw && <Field label="Set new password" hint="Leave empty to keep the current password · min 6 characters"><div className="flex gap-2"><Input type="text" autoComplete="off" value={pw} onChange={e => setPw(e.target.value)} /><Button variant="secondary" disabled={busy} onClick={askConfirm}>Change</Button></div></Field>}
+      </div>
     </Modal>
-  );
+    {ask && <ConfirmDialog title="Change password?" confirmLabel="Yes, change password" danger onClose={() => setAsk(false)} onConfirm={() => void doChange(true)}
+      message={<>Change the password of <b>{s.name}</b>? They will be <b>signed out on every device</b> and must sign in again with the new password.</>} />}
+  </>);
 }
 
 function AddStaff({ onClose }: { onClose: () => void }) {

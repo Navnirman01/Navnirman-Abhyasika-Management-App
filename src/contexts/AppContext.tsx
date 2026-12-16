@@ -144,9 +144,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const ch = supabase.channel('na-live').on('postgres_changes', { event: '*', schema: 'public' }, soon).subscribe();
     const vis = () => { if (document.visibilityState === 'visible') soon(); };
     document.addEventListener('visibilitychange', vis); window.addEventListener('online', soon);
-    const iv = setInterval(soon, 60000);
-    return () => { clearTimeout(t); clearInterval(iv); void supabase!.removeChannel(ch); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', soon); };
-  }, [cloud, staffId, refresh]);
+    // if this login was revoked elsewhere (password changed), sign out here too
+    const alive = async () => {
+      const { error } = await supabase!.auth.getUser();
+      const st = (error as { status?: number } | null)?.status;
+      if (error && (st === 401 || st === 403)) { toast('info', 'You were signed out because the password was changed.'); await supabase!.auth.signOut({ scope: 'local' }); }
+    };
+    const vis2 = () => { if (document.visibilityState === 'visible') void alive(); };
+    document.addEventListener('visibilitychange', vis2);
+    const iv = setInterval(() => { soon(); void alive(); }, 60000);
+    return () => { clearTimeout(t); clearInterval(iv); document.removeEventListener('visibilitychange', vis2); void supabase!.removeChannel(ch); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', soon); };
+  }, [cloud, staffId, refresh, toast]);
 
   // demo mode: another tab of this browser changed the data (e.g. a photo uploaded through the QR page)
   useEffect(() => {
