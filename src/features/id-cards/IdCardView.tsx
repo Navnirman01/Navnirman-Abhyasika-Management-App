@@ -5,7 +5,7 @@ import { Button, ConfirmDialog, Spinner } from '../../components/ui';
 import * as repo from '../../services/demo/repository';
 import { drawIdCard, CARD_H, CARD_W } from '../../utils/idcard';
 import { useApp } from '../../contexts/AppContext';
-import { activeEnrollmentOf } from '../../services/demo/selectors';
+import { activeEnrollmentOf, admissionDate } from '../../services/demo/selectors';
 import { openWhatsApp } from '../../utils/whatsapp';
 import PhotoQrModal from './PhotoQrModal';
 import type { Student } from '../../types';
@@ -18,12 +18,12 @@ export default function IdCardView({ student }: { student: Student }) {
   const [qr, setQr] = useState(false); const [del, setDel] = useState(false);
   useEffect(() => { setBlank(!student.photo); }, [student.id, student.photo]);
   const en = activeEnrollmentOf(db, student.id);
-  const inst = db.settings.institution;
+  const inst = db.settings.institution; const adm = admissionDate(db, student.id);
   useEffect(() => {
     let live = true; setReady(false);
-    if (ref.current) drawIdCard(ref.current, student, en, inst, { blankPhoto: blank }).then(() => live && setReady(true)).catch(() => toast('err', 'Could not draw the ID card.'));
+    if (ref.current) drawIdCard(ref.current, student, en, inst, { blankPhoto: blank, admission: adm }).then(() => live && setReady(true)).catch(() => toast('err', 'Could not draw the ID card.'));
     return () => { live = false; };
-  }, [student, en, inst, blank, toast]);
+  }, [student, en, inst, blank, toast, adm]);
   const url = () => ref.current!.toDataURL('image/png');
   const log = (what: string) => act((d, by) => ({ db: { ...d, logs: [{ id: 'LOG' + Date.now(), staffId: by, action: 'ID Card ' + what, studentId: student.id, desc: `ID card ${what.toLowerCase()} for ${student.name}`, at: new Date().toISOString() }, ...d.logs] }, result: undefined }));
   const pdf = () => {
