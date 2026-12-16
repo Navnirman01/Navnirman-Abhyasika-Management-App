@@ -7,6 +7,7 @@ import { staffName } from '../../services/demo/selectors';
 import { fmtDate, inr, SLOT_NAME, enrCategory } from '../../utils/format';
 import { monthlyFee } from '../../utils/fees';
 import { openWhatsApp } from '../../utils/whatsapp';
+import { WaFallback } from '../../components/WaFallback';
 import type { DB } from '../../types';
 import ReceiptView from '../receipts/ReceiptView';
 
@@ -163,6 +164,7 @@ export default function AdmissionDocsModalBody({ enrollmentId, paymentId }: { en
   const stu = db.students.find(x => x.id === e?.studentId);
   const [tab, setTab] = useState<'form' | 'receipt'>('form');
   const [lang, setLang] = useState<FormLang>('mr');
+  const [wa, setWa] = useState<string | null>(null);
   const by = e?.createdBy ?? db.staff[0].id;
   const logPrint = () => act((d, u) => ({ db: { ...d, logs: [{ id: 'LOG' + Date.now(), staffId: u, action: 'Admission Form Printed', studentId: e?.studentId, desc: `Admission form ${enrollmentId} printed in ${lang === 'mr' ? 'Marathi' : 'English'} (admission by ${staffName(d, by)})`, at: new Date().toISOString() }, ...d.logs] }, result: undefined }));
   return (
@@ -175,8 +177,9 @@ export default function AdmissionDocsModalBody({ enrollmentId, paymentId }: { en
               <Select value={lang} onChange={ev => setLang(ev.target.value as FormLang)}><option value="mr">मराठी (Marathi)</option><option value="en">English</option></Select>
             </Field>
             <Button icon={<Printer size={16} />} onClick={() => { window.print(); logPrint(); }}>Print admission form (A4)</Button>
-            <Button variant="success" icon={<MessageCircle size={16} />} disabled={!stu} onClick={() => { openWhatsApp(stu!.mobile, admissionText(db, enrollmentId, lang)); toast('info', `Opening WhatsApp chat with ${stu!.name}… press Send there.`); }}>WhatsApp details</Button>
+            <Button variant="success" icon={<MessageCircle size={16} />} disabled={!stu} onClick={() => { const msg = admissionText(db, enrollmentId, lang); setWa(msg); openWhatsApp(stu!.mobile, msg); toast('info', `Opening WhatsApp chat with ${stu!.name}… press Send there.`); }}>WhatsApp details</Button>
           </div>)}
+        {tab === 'form' && wa && stu && <WaFallback mobile={stu.mobile} text={wa} onCopied={() => toast('ok', 'Message copied.')} />}
       </div>
       {tab === 'form' ? <AdmissionForm enrollmentId={enrollmentId} lang={lang} /> : paymentId && <ReceiptView paymentId={paymentId} />}
     </div>
