@@ -1,7 +1,9 @@
 import { useRef } from 'react';
 import { Camera, Trash2 } from 'lucide-react';
 import { Avatar, Button, Field, Input, Select, Textarea } from '../../components/ui';
-import { fileToPhoto } from '../../utils/image';
+import { compressPhoto, blobToDataUrl } from '../../utils/image';
+import { cloudEnabled } from '../../services/supabase/client';
+import { uploadStaffPhoto } from '../../services/supabase/api';
 import type { StudentInput } from '../../services/demo/repository';
 import { useApp } from '../../contexts/AppContext';
 
@@ -18,7 +20,12 @@ export function StudentFields({ v, set, errors = {} }: { v: StudentInput; set: (
         <div className="flex flex-wrap gap-2">
           <input ref={file} type="file" accept="image/*" className="hidden" onChange={async e => {
             const f = e.target.files?.[0]; if (!f) return;
-            try { up('photo', await fileToPhoto(f)); } catch (err) { toast('err', (err as Error).message); }
+            try {
+              const { blob } = await compressPhoto(f);
+              let photo: string;
+              try { photo = cloudEnabled ? await uploadStaffPhoto(blob) : await blobToDataUrl(blob); } catch { photo = await blobToDataUrl(blob); } // online storage not set up yet → keep the small photo inside the record
+              up('photo', photo);
+            } catch (err) { toast('err', (err as Error).message); }
             e.target.value = '';
           }} />
           <Button type="button" size="sm" variant="secondary" icon={<Camera size={14} />} onClick={() => file.current?.click()}>Upload photo</Button>

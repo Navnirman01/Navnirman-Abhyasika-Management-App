@@ -8,6 +8,7 @@ import { categoryInfos, countDesks, creditName, enrollmentFin, staffName, studen
 import { monthsAgo, CATEGORY_LABEL, fmtDate, inr, monthKey, monthLabel, todayStr } from '../../utils/format';
 import { CATEGORIES } from '../../utils/desks';
 import { Legend, STATUS_META, SLOT_SHORT } from '../desk-management/parts';
+import { SectionPlan } from '../desk-management/FloorPlan';
 import DeskModal from '../desk-management/DeskModal';
 import type { Category } from '../../types';
 import InstallPrompt from '../../components/InstallPrompt';
@@ -17,8 +18,8 @@ const tick = { fontSize: 11, fill: 'rgb(var(--mute))' };
 const ttip = { contentStyle: { background: 'rgb(var(--card))', border: '1px solid rgb(var(--line))', borderRadius: 12, fontSize: 12 } };
 
 export default function DashboardPage() {
-  const { db, deskMap, staff } = useApp(); const nav = useNavigate();
-  const [cat, setCat] = useState<'all' | Category>('all'); const [open, setOpen] = useState<string | null>(null);
+  const { db, deskMap, staff, branch } = useApp(); const nav = useNavigate();
+  const [cat, setCat] = useState<'all' | Category>(branch.layout === 'plan107' ? 'general' : 'all'); const [open, setOpen] = useState<string | null>(null);
   const all = countDesks([...deskMap.values()]);
   const collected = db.payments.reduce((a, p) => a + p.amount, 0);
   const pending = db.enrollments.reduce((a, e) => a + enrollmentFin(db, e.id).pending, 0);
@@ -29,6 +30,7 @@ export default function DashboardPage() {
   const adm = months.map(m => ({ m: monthLabel(m), v: db.enrollments.filter(e => monthKey(e.startDate) === m).length }));
   const occ = CATEGORIES.map(c => { const k = countDesks(categoryInfos(deskMap, c)); return { c: CATEGORY_LABEL[c], Occupied: k.occupied, Available: k.available, Reserved: k.reserved, Maintenance: k.maintenance }; });
   const pay = useMemo(() => { const m = { Paid: 0, 'Partially Paid': 0, Pending: 0 }; db.enrollments.filter(e => e.active).forEach(e => { m[enrollmentFin(db, e.id).status]++; }); return Object.entries(m).map(([name, value]) => ({ name, value })); }, [db]);
+  const plan = branch.layout === 'plan107' && cat !== 'all';
   const students = useMemo(() => new Map(db.students.map(s => [s.id, s])), [db.students]);
   const recentAdm = [...db.enrollments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
   const recentPay = [...db.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
@@ -75,14 +77,14 @@ export default function DashboardPage() {
 
       <Card className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><div className="font-semibold">Desk Overview</div>
-          <div className="flex gap-1.5">{(['all', ...CATEGORIES] as const).map(c => <button key={c} onClick={() => setCat(c)} className={cx('px-3 h-7 rounded-full text-xs font-semibold border', cat === c ? 'bg-navy text-white border-navy' : 'border-line text-mute hover:bg-tint')}>{c === 'all' ? `All ${deskMap.size}` : CATEGORY_LABEL[c]}</button>)}</div></div>
-        <div className="grid grid-cols-4 min-[420px]:grid-cols-5 sm:grid-cols-8 md:grid-cols-10 xl:grid-cols-[repeat(16,minmax(0,1fr))] gap-1.5 max-h-[22rem] overflow-y-auto pr-1">
+          <div className="flex gap-1.5">{((plan ? CATEGORIES : ['all', ...CATEGORIES]) as readonly ('all' | Category)[]).map(c => <button key={c} onClick={() => setCat(c)} className={cx('px-3 h-7 rounded-full text-xs font-semibold border', cat === c ? 'bg-navy text-white border-navy' : 'border-line text-mute hover:bg-tint')}>{c === 'all' ? `All ${deskMap.size}` : `${CATEGORY_LABEL[c]} ${categoryInfos(deskMap, c).length}`}</button>)}</div></div>
+        {plan ? <div className="max-w-[760px] mx-auto"><SectionPlan category={cat as Category} infos={categoryInfos(deskMap, cat as Category)} students={students} onOpen={setOpen} /></div> : <div className="grid grid-cols-4 min-[420px]:grid-cols-5 sm:grid-cols-8 md:grid-cols-10 xl:grid-cols-[repeat(16,minmax(0,1fr))] gap-1.5 max-h-[22rem] overflow-y-auto pr-1">
           {list.map(i => { const s = i.enrollments[0] ? studentById(db, i.enrollments[0].studentId) : undefined; const m = STATUS_META[i.status]; return (
             <button key={i.desk.id} onClick={() => setOpen(i.desk.id)} title={`${i.desk.id} · ${CATEGORY_LABEL[i.desk.category]} · ${m.label}${s ? ` · ${s.name} · ${SLOT_SHORT[i.enrollments[0].slot]}` : ''}`}
               className={cx('rounded-lg border-2 py-1.5 px-1 text-center transition hover:shadow-md', m.tile)}>
               <div className="text-[13px] font-bold leading-tight">{i.desk.id}</div>
               <div className="text-[10px] text-mute truncate">{s ? s.name.split(' ')[0] : i.reservation ? i.reservation.name.split(' ')[0] : m.label}</div></button>); })}
-        </div><div className="mt-3"><Legend /></div>
+        </div>}<div className="mt-3"><Legend /></div>
       </Card>
 
       <div className="grid lg:grid-cols-2 gap-4">
@@ -100,7 +102,7 @@ export default function DashboardPage() {
       <div className="grid xl:grid-cols-2 gap-4">
         <Card className="overflow-hidden"><div className="px-4 py-3 font-semibold flex justify-between"><span>Recent Admissions</span><Link to="/admin/enrollments" className="text-xs text-brand font-medium">View all</Link></div>
           <div className="overflow-x-auto"><table className="w-full"><thead><tr>{['Student', 'Desk', 'Date', 'Plan', 'Fees', 'Created by'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
-            <tbody>{recentAdm.map(e => { const s = students.get(e.studentId); return (<tr key={e.id} className="tr"><td className="td"><Link to={`/admin/students/${e.studentId}`} className="flex items-center gap-2"><Avatar name={s?.name ?? ''} photo={s?.photo} size={28} /><span><span className="font-medium block leading-tight">{s?.name}</span><span className="text-[11px] text-mute">{e.studentId}</span></span></Link></td><td className="td font-semibold">{e.deskId}</td><td className="td">{fmtDate(e.startDate)}</td><td className="td">{db.settings.plans.find(p => p.id === e.planId)?.name}</td><td className="td">{inr(e.totalFees)}</td><td className="td">{creditName(db, e.createdBy, e.imported)}</td></tr>); })}</tbody></table></div></Card>
+            <tbody>{recentAdm.map(e => { const s = students.get(e.studentId); return (<tr key={e.id} className="tr"><td className="td"><Link to={`/admin/students/${e.studentId}`} className="flex items-center gap-2"><Avatar name={s?.name ?? ''} photo={s?.photo} size={28} /><span><span className="font-medium block leading-tight">{s?.name}</span><span className="text-[11px] text-mute">{e.studentId}</span></span></Link></td><td className="td font-semibold">{e.deskId || 'No desk'}</td><td className="td">{fmtDate(e.startDate)}</td><td className="td">{db.settings.plans.find(p => p.id === e.planId)?.name}</td><td className="td">{inr(e.totalFees)}</td><td className="td">{creditName(db, e.createdBy, e.imported)}</td></tr>); })}</tbody></table></div></Card>
         <Card className="overflow-hidden"><div className="px-4 py-3 font-semibold flex justify-between"><span>Recent Payments</span><Link to="/admin/receipts" className="text-xs text-brand font-medium">View all</Link></div>
           <div className="overflow-x-auto"><table className="w-full"><thead><tr>{['Receipt', 'Student', 'Amount', 'Date', 'Method', 'Collected by'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
             <tbody>{recentPay.map(p => <tr key={p.id} className="tr"><td className="td font-medium">{p.receiptNo}</td><td className="td">{students.get(p.studentId)?.name}</td><td className="td font-semibold text-ok">{inr(p.amount)}</td><td className="td">{fmtDate(p.date)}</td><td className="td"><Badge tone="blue">{p.method}</Badge></td><td className="td">{staffName(db, p.collectedBy)}</td></tr>)}</tbody></table></div></Card>

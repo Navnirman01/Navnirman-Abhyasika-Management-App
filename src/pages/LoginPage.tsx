@@ -40,7 +40,7 @@ export default function LoginPage() {
       <div className="relative flex-1 flex flex-col items-center justify-center px-4 py-8 sm:py-10">
         <div className="w-full max-w-sm">
           <div className="text-center mb-6">
-            <div className="inline-flex rounded-full ring-4 ring-white/20 shadow-xl shadow-black/30 mb-3.5"><Logo size={72} /></div>
+            <div className="inline-flex rounded-2xl ring-4 ring-white/20 shadow-xl shadow-black/30 mb-3.5"><Logo onDark size={80} /></div>
             <h1 className="font-mrd text-3xl leading-snug text-white">{inst.nameMr}</h1>
             <p className="text-[11px] font-medium tracking-[.25em] uppercase text-blue-100/80 mt-1.5">{inst.name}</p>
             <span className="gold-rule mx-auto mt-2.5" />

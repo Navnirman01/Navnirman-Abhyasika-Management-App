@@ -1,7 +1,6 @@
 import type { Enrollment, Settings, Student } from '../types';
-import { CATEGORY_LABEL, fmtDate, SLOT_LABEL } from './format';
+import { CATEGORY_LABEL, enrCategory, fmtDate, SLOT_LABEL } from './format';
 import { loadImage } from './image';
-import { drawLogo } from './logoPaths';
 
 export const CARD_W = 638, CARD_H = 1011; // CR80 portrait @ 300 dpi
 
@@ -22,7 +21,8 @@ export async function drawIdCard(canvas: HTMLCanvasElement, st: Student, en: Enr
   const g = c.createLinearGradient(0, 0, CARD_W, 240); g.addColorStop(0, NAVY); g.addColorStop(1, '#203C68');
   c.fillStyle = g; c.fillRect(0, 0, CARD_W, 226);
   c.fillStyle = 'rgba(255,255,255,.06)'; c.beginPath(); c.arc(CARD_W - 40, 20, 140, 0, 7); c.fill();
-  drawLogo(c, 34, 26, 88, '#203C68');
+  c.fillStyle = '#fff'; rr(c, 22, 24, 104, 96, 16); c.fill();
+  try { const lg = await loadImage('/logo.png'); const k = Math.min(88 / lg.width, 82 / lg.height); c.drawImage(lg, 22 + (104 - lg.width * k) / 2, 24 + (96 - lg.height * k) / 2, lg.width * k, lg.height * k); } catch { /* logo optional */ }
   c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   c.font = '700 40px "Noto Sans Devanagari", Inter'; c.fillText(inst.nameMr, 138, 72);
   c.font = '600 23px Inter'; c.fillStyle = 'rgba(255,255,255,.88)'; c.fillText(inst.name.toUpperCase(), 138, 106);
@@ -55,8 +55,8 @@ export async function drawIdCard(canvas: HTMLCanvasElement, st: Student, en: Enr
   c.textAlign = 'center'; c.fillStyle = NAVY; c.font = '700 40px Inter'; c.fillText(fit(c, st.name, 570), CARD_W / 2, 556);
   c.fillStyle = BLUE; c.font = '700 27px Inter'; c.fillText(st.id, CARD_W / 2, 594);
   const rows: [string, string][] = [
-    ['Desk No.', en ? `${en.deskId}  ·  ${CATEGORY_LABEL[en.category]}` : '—'],
-    ['Timing', en ? SLOT_LABEL[en.slot] : '—'],
+    ['Desk No.', en ? `${en.deskId || 'No desk'}  ·  ${enrCategory(en)}` : '—'],
+    ['Shift', en ? SLOT_LABEL[en.slot] : '—'],
     ['Valid Till', en ? fmtDate(en.validTill) : '—'],
   ];
   let y = 620;

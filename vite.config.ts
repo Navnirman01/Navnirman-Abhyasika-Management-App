@@ -27,7 +27,7 @@ export default defineConfig({
     localPreviewData(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'screenshots/*.png'],
+      includeAssets: ['logo.png', 'apple-touch-icon.png', 'screenshots/*.png'],
       manifest: {
         name: 'नवनिर्माण अभ्यासिका – Navnirman Abhyasika',
         short_name: 'Abhyasika',

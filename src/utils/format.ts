@@ -26,10 +26,12 @@ export const daysBetween = (a: string, b: string): number => Math.round((parseD(
 
 export const CATEGORY_LABEL: Record<Category, string> = { general: 'General', mpsc: 'MPSC', girls: 'Girls' };
 export const CATEGORY_PREFIX: Record<Category, string> = { general: 'G', mpsc: 'M', girls: 'F' };
-export const SLOT_LABEL: Record<Slot, string> = {
-  morning: '6:00 AM – 2:00 PM', evening: '2:00 PM – 10:00 PM', full: '6:00 AM – 10:00 PM',
-};
-export const SLOT_NAME: Record<Slot, string> = { morning: 'Morning', evening: 'Evening', full: 'Full Day' };
+/** Category label of an enrollment; students admitted without a desk have none yet. */
+export const enrCategory = (e: { deskId: string; category: Category }): string => (e.deskId ? CATEGORY_LABEL[e.category] : 'Without desk');
+/** Two shifts only: Morning and Night (no clock times shown). 'full' is kept only for older records. */
+export const SLOT_NAME: Record<Slot, string> = { morning: 'Morning', evening: 'Night', full: 'Full Day' };
+export const SLOT_LABEL: Record<Slot, string> = SLOT_NAME;
+export const SHIFTS: Slot[] = ['morning', 'evening'];
 export const slotsConflict = (a: Slot, b: Slot): boolean => a === 'full' || b === 'full' || a === b;
 export const initials = (n: string): string => n.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 export const uid = (p: string): string => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

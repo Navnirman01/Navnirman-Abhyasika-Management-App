@@ -4,12 +4,13 @@ import { DB_VERSION, makeSeed } from '../services/demo/seed';
 import { deskInfoMap, type DeskInfo } from '../services/demo/selectors';
 import { logEvent, type Result } from '../services/demo/repository';
 import { cloudEnabled, supabase } from '../services/supabase/client';
+import { DEMO_DB_KEY } from '../services/photoLinks';
 import { createBranch, createStaffUser, setStaffPassword, loadBranches, loadDb, persist, readDark, saveDark } from '../services/supabase/api';
 
 const BRANCH_KEY = 'na-branch';
 const DEMO_BRANCH: Branch = { id: 'demo', name: 'Shakha 2', key: '', layout: 'plan107' };
 
-const KEY = 'na-demo-db-v1';
+const KEY = DEMO_DB_KEY;
 const SESSION = 'na-demo-staff';
 
 function load(): DB {
@@ -41,6 +42,8 @@ interface Ctx {
   addBranch: (name: string, general: number, mpsc: number, girls: number) => Promise<string | null>;
   /** false while the cloud session / data is still loading */
   ready: boolean; saving: boolean;
+  /** Fetch the latest data now (live mode) – e.g. after a student uploaded a photo from the phone. */
+  reload: () => Promise<void>;
   login: (id: string) => void; logout: () => void;
   signIn: (email: string, password: string) => Promise<string | null>;
   /** Super Admin: create a staff login / reset a password. Resolve to an error message or null. */
@@ -144,6 +147,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const iv = setInterval(soon, 60000);
     return () => { clearTimeout(t); clearInterval(iv); void supabase!.removeChannel(ch); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', soon); };
   }, [cloud, staffId, refresh]);
+
+  // demo mode: another tab of this browser changed the data (e.g. a photo uploaded through the QR page)
+  useEffect(() => {
+    if (cloud) return;
+    const h = (e: StorageEvent) => { if (e.key === KEY && e.newValue) { const d = load(); dbRef.current = d; setDb(d); } };
+    window.addEventListener('storage', h);
+    return () => window.removeEventListener('storage', h);
+  }, [cloud]);
+  const reload = useCallback(() => refresh(true), [refresh]);
 
   const staff = db.staff.find(s => s.id === staffId);
   const justSignedIn = useRef(false);
@@ -254,8 +266,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [cloud, pickBranch, applyServer, toast]);
 
   const deskMap = useMemo(() => deskInfoMap(db), [db]);
-  const value = useMemo(() => ({ db, staff, deskMap, mode, cloudAvailable: cloudEnabled, switchMode, branches, branch, switchBranch, addBranch, ready, saving: pending > 0, login, logout, signIn, addStaffUser, resetStaffPassword, act, resetDemo, toasts, toast }),
-    [db, staff, deskMap, mode, switchMode, branches, branch, switchBranch, addBranch, ready, pending, login, logout, signIn, addStaffUser, resetStaffPassword, act, resetDemo, toasts, toast]);
+  const value = useMemo(() => ({ db, staff, deskMap, mode, cloudAvailable: cloudEnabled, switchMode, branches, branch, switchBranch, addBranch, ready, saving: pending > 0, reload, login, logout, signIn, addStaffUser, resetStaffPassword, act, resetDemo, toasts, toast }),
+    [db, staff, deskMap, mode, switchMode, branches, branch, switchBranch, addBranch, ready, pending, reload, login, logout, signIn, addStaffUser, resetStaffPassword, act, resetDemo, toasts, toast]);
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
 

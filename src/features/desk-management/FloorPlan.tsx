@@ -3,6 +3,7 @@ import type { DeskInfo } from '../../services/demo/selectors';
 import type { Category, DeskStatus, Student } from '../../types';
 import { cx } from '../../components/ui';
 import { SEAT_BASE } from '../../utils/desks';
+import { isPremiumDesk } from '../../utils/fees';
 
 /** Real hall layout: Section 1 = General (1–50), Section 2 = MPSC (51–84), Section 3 = Girls (85–107). */
 export const PLAN_SEATS: Record<Category, [number, number]> = { general: [1, 50], mpsc: [51, 84], girls: [85, 107] };
@@ -46,8 +47,8 @@ export function SectionPlan({ category, infos, students, onOpen, match }: PlanPr
     const dim = match && !match(i);
     return (
       <button key={n} onClick={() => onOpen(i.desk.id)} aria-label={`Desk ${i.desk.id} ${i.status}`}
-        title={`${i.desk.id} · ${i.status}${e ? ' · ' + (students.get(e.studentId)?.name ?? '') : i.reservation ? ' · ' + i.reservation.name : ''}`}
-        className={cx(h, 'w-full min-h-[26px] rounded-[3px] border px-1 flex items-center justify-center sm:justify-between gap-1 transition hover:ring-2 hover:ring-brand/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand', CELL[i.status], dim && 'opacity-20')}>
+        title={`${i.desk.id} · ${i.status}${isPremiumDesk(i.desk.id) ? ' · Premium' : ''}${e ? ' · ' + (students.get(e.studentId)?.name ?? '') : i.reservation ? ' · ' + i.reservation.name : ''}`}
+        className={cx(h, 'w-full min-h-[26px] rounded-[3px] border px-1 flex items-center justify-center sm:justify-between gap-1 transition hover:ring-2 hover:ring-brand/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand', CELL[i.status], isPremiumDesk(i.desk.id) && 'ring-2 ring-[#D4A02B] ring-offset-1 ring-offset-card', dim && 'opacity-20')}>
         <span className="font-bold text-[11px] sm:text-[13px] tabular-nums leading-none">{n}</span>
         {nm && i.status !== 'maintenance' && <span className="hidden sm:block text-[10px] text-mute truncate min-w-0">{nm}{i.enrollments.length > 1 ? ' +' : ''}</span>}
       </button>
@@ -60,22 +61,23 @@ export function SectionPlan({ category, infos, students, onOpen, match }: PlanPr
   let body: ReactNode = null;
 
   if (category === 'general') {
-    const g = 'grid grid-cols-[1.15fr_1fr_1fr_1.15fr_.7fr] gap-1';
+    /* Hall plan: seats 1-50 as drawn on the paper plan (every seat, 27 and 42 included, same size) */
+    const cell = (n: number, c: number, r: number) => <div key={n} style={{ gridColumn: c, gridRow: r }}>{seat(n)}</div>;
+    const at = (c: number, r: number, rs = 1, cs = 1): CSSProperties => ({ gridColumn: `${c} / span ${cs}`, gridRow: `${r} / span ${rs}` });
     body = (
-      <div className="space-y-1">
-        <div className={cx(g, 'h-[310px] sm:h-[340px]')}>
-          <Zone>Seating</Zone>{col(range(50, 43))}{col(range(19, 26))}<Zone>Seating</Zone>{col(range(18, 10))}
-        </div>
-        <div className={g}><div /><Zone tone="entry" className="col-span-2 h-9">Entry</Zone><div /><div /></div>
-        <div className={cx(g, 'h-12 sm:h-14')}>
-          <Zone tone="empty">Empty</Zone>{col([28, 29])}<div /><div /><div />
-        </div>
-        <div className={cx(g, 'h-[330px] sm:h-[370px]')}>
-          <Zone>Seating</Zone>
-          <div className="flex flex-col gap-px h-full"><div style={{ flex: 1.5 }} />{range(36, 41).map(n => <div key={n} style={{ flex: 1.25 }} className="min-h-0">{seat(n)}</div>)}</div>
-          <div className="flex flex-col gap-px h-full"><div style={{ flex: 1.5 }} />{range(35, 30).map(n => <div key={n} style={{ flex: 1.25 }} className="min-h-0">{seat(n)}</div>)}</div>
-          <Zone className="mt-8">Seating</Zone>{col(range(9, 1))}
-        </div>
+      <div className="grid grid-cols-[1.15fr_1fr_1fr_1.15fr_.8fr] gap-1 auto-rows-[30px] sm:auto-rows-[34px]">
+        <Zone style={at(1, 1, 18)}>Seating</Zone>
+        {range(50, 42).map((n, i) => cell(n, 2, i + 1))}
+        {range(19, 27).map((n, i) => cell(n, 3, i + 1))}
+        <Zone style={at(4, 1, 9)}>Seating</Zone>
+        {range(18, 10).map((n, i) => cell(n, 5, i + 1))}
+        <Zone tone="entry" style={at(2, 10, 1, 2)}>Entry</Zone>
+        <Zone tone="empty" style={at(2, 11)}>Empty</Zone>
+        {[28, 29].map((n, i) => cell(n, 3, 11 + i))}
+        {range(41, 36).map((n, i) => cell(n, 2, 13 + i))}
+        {range(30, 35).map((n, i) => cell(n, 3, 13 + i))}
+        <Zone style={at(4, 12, 7)}>Seating</Zone>
+        {range(9, 1).map((n, i) => cell(n, 5, 10 + i))}
       </div>
     );
   } else if (category === 'mpsc') {
@@ -83,17 +85,21 @@ export function SectionPlan({ category, infos, students, onOpen, match }: PlanPr
     body = (
       <div className="grid grid-cols-8 gap-1">
         {range(58, 51).map(sc)}
-        <Zone tone="empty" className="col-start-8 row-start-2 row-span-3">Empty</Zone>
-        <Zone className="col-span-7 h-8">Seating area</Zone>
+        <Zone className="col-span-8 h-8">Seating area</Zone>
+        <Zone tone="empty" className="col-start-8 row-start-3 row-span-2">Empty space</Zone>
         {range(59, 65).map(sc)}
         {range(72, 66).map(sc)}
-        <Zone className="col-span-7 h-8">Seating area</Zone>
-        <div className="col-span-7 grid grid-cols-6 gap-1">{range(73, 78).map(sc)}</div>
+        <Zone className="col-span-8 h-8">Seating area</Zone>
+        {range(73, 78).map(sc)}
+        <Zone tone="door" className="col-span-2 h-9 sm:h-10">Entry</Zone>
+        {range(84, 79).map(sc)}
+        <div className="col-span-2" />
+        <Zone className="col-span-8 h-8">Seating area</Zone>
       </div>
     );
   } else {
     const at = (c: number, r: number, rs = 1): CSSProperties => ({ gridColumn: c, gridRow: `${r} / span ${rs}` });
-    const A = range(93, 86), B = range(94, 101), C = range(107, 102);
+    const A = range(86, 93), B = range(101, 94), C = range(102, 107);
     body = (
       <div className="space-y-1">
         <div className="grid grid-cols-[1fr_3fr_1.4fr] gap-1">
@@ -101,11 +107,11 @@ export function SectionPlan({ category, infos, students, onOpen, match }: PlanPr
         </div>
         <div className="grid grid-cols-[1fr_.9fr_1fr_1fr_1.5fr] gap-1 auto-rows-[34px] sm:auto-rows-[38px]">
           {A.map((n, i) => <div key={n} style={at(1, i + 1)}>{seat(n)}</div>)}
-          <Zone style={at(2, 1, 4)}>Seating</Zone><Zone style={at(2, 5, 4)}>Seating</Zone>
+          <Zone style={at(2, 1, 8)}>Seating</Zone>
           {B.map((n, i) => <div key={n} style={at(3, i + 1)}>{seat(n)}</div>)}
           <Zone tone="empty" style={at(4, 1, 2)}>Empty</Zone>
           {C.map((n, i) => <div key={n} style={at(4, i + 3)}>{seat(n)}</div>)}
-          <Zone style={at(5, 1, 4)}>Seating</Zone><Zone style={at(5, 5, 4)}>Seating</Zone>
+          <Zone style={at(5, 3, 6)}>Seating</Zone>
         </div>
       </div>
     );

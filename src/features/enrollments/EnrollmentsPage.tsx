@@ -5,7 +5,7 @@ import AdmissionDocsModal from './AdmissionDocsModal';
 import { useApp } from '../../contexts/AppContext';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Pager, Select, TableCard } from '../../components/ui';
 import { enrollmentFin, staffName, studentById } from '../../services/demo/selectors';
-import { CATEGORY_LABEL, fmtDate, inr, SLOT_NAME, todayStr, addDays } from '../../utils/format';
+import { CATEGORY_LABEL, fmtDate, inr, SLOT_NAME, todayStr, addDays, enrCategory } from '../../utils/format';
 
 const PER = 15;
 export default function EnrollmentsPage() {
@@ -31,7 +31,7 @@ export default function EnrollmentsPage() {
       <TableCard>{rows.length === 0 ? <EmptyState icon={<ClipboardList size={22} />} title="No enrollments found" /> : (
         <table className="w-full"><thead><tr>{['Enrollment', 'Student', 'Desk', 'Slot', 'Start', 'Valid till', 'Fees', 'Pending', 'Status', 'Admission by', 'Form'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody>{rows.slice((cur - 1) * PER, cur * PER).map(e => { const f = enrollmentFin(db, e.id); return (
-            <tr key={e.id} className="tr cursor-pointer" onClick={() => nav(`/admin/students/${e.studentId}?tab=enrollments`)}><td className="td text-mute">{e.id}</td><td className="td font-medium">{studentById(db, e.studentId)?.name}</td><td className="td font-semibold">{e.deskId} <span className="text-mute font-normal">· {CATEGORY_LABEL[e.category]}</span></td><td className="td">{SLOT_NAME[e.slot]}</td>
+            <tr key={e.id} className="tr cursor-pointer" onClick={() => nav(`/admin/students/${e.studentId}?tab=enrollments`)}><td className="td text-mute">{e.id}</td><td className="td font-medium">{studentById(db, e.studentId)?.name}</td><td className="td font-semibold">{e.deskId || 'No desk'} <span className="text-mute font-normal">· {enrCategory(e)}</span></td><td className="td">{SLOT_NAME[e.slot]}</td>
               <td className="td">{fmtDate(e.startDate)}</td><td className="td">{fmtDate(e.validTill)}</td><td className="td">{inr(e.totalFees)}</td><td className={`td ${f.pending ? 'text-bad font-semibold' : 'text-mute'}`}>{inr(f.pending)}</td>
               <td className="td"><Badge tone={e.active ? (e.validTill < todayStr() ? 'red' : 'green') : 'gray'}>{e.active ? (e.validTill < todayStr() ? 'Expired' : 'Active') : 'Ended'}</Badge></td><td className="td">{staffName(db, e.createdBy)}</td><td className="td"><Button size="sm" variant="secondary" icon={<Printer size={13} />} onClick={ev => { ev.stopPropagation(); setForm(e.id); }}>Form</Button></td></tr>); })}</tbody></table>)}
         <Pager page={cur} pages={pages} onPage={setPage} /></TableCard>

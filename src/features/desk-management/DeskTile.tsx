@@ -4,6 +4,7 @@ import type { DeskInfo } from '../../services/demo/selectors';
 import { STATUS_META, SLOT_SHORT } from './parts';
 import { cx } from '../../components/ui';
 import { fmtDate, todayStr } from '../../utils/format';
+import { isPremiumDesk } from '../../utils/fees';
 import type { Student } from '../../types';
 
 function DeskTileBase({ info, students, onClick }: { info: DeskInfo; students: Map<string, Student>; onClick: () => void }) {
@@ -14,10 +15,10 @@ function DeskTileBase({ info, students, onClick }: { info: DeskInfo; students: M
   const expired = e && e.validTill < todayStr();
   return (
     <div className="pb-2.5"><button onClick={onClick} aria-label={`Desk ${desk.id} ${m.label}`}
-      className={cx('relative w-full text-left rounded-lg border-2 border-t-[6px] p-2.5 sm:p-3 min-h-[92px] sm:min-h-[104px] flex flex-col transition hover:shadow-lg hover:-translate-y-0.5 active:scale-[.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand', m.tile)}>
+      className={cx('relative w-full text-left rounded-lg border-2 border-t-[6px] p-2.5 sm:p-3 min-h-[92px] sm:min-h-[104px] flex flex-col transition hover:shadow-lg hover:-translate-y-0.5 active:scale-[.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand', m.tile, isPremiumDesk(desk.id) && 'ring-2 ring-[#D4A02B] ring-offset-1 ring-offset-card')}>
       <span className={cx('absolute left-1/2 -translate-x-1/2 -bottom-[13px] w-10 h-2.5 rounded-b-xl', m.chair)} aria-hidden />
       <div className="flex items-center justify-between">
-        <span className="font-bold text-base sm:text-lg tracking-tight leading-none">{desk.id}</span>
+        <span className="font-bold text-base sm:text-lg tracking-tight leading-none">{desk.id}{isPremiumDesk(desk.id) && <span className="ml-1 text-[#D4A02B] text-xs" title="Premium desk">★</span>}</span>
         {status === 'maintenance' ? <Lock size={14} className="text-bad" /> : <span className={cx('w-2.5 h-2.5 rounded-full', m.dot)} />}
       </div>
       <div className="mt-1.5 flex-1 min-w-0">

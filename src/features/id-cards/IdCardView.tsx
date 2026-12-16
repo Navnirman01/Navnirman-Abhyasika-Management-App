@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, MessageCircle, Printer } from 'lucide-react';
+import { Download, MessageCircle, Printer, Smartphone } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { Button, Spinner } from '../../components/ui';
 import { drawIdCard, CARD_H, CARD_W } from '../../utils/idcard';
 import { useApp } from '../../contexts/AppContext';
 import { activeEnrollmentOf } from '../../services/demo/selectors';
 import { openWhatsApp } from '../../utils/whatsapp';
+import PhotoQrModal from './PhotoQrModal';
 import type { Student } from '../../types';
 
 export default function IdCardView({ student }: { student: Student }) {
@@ -13,6 +14,8 @@ export default function IdCardView({ student }: { student: Student }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [blank, setBlank] = useState(!student.photo);
+  const [qr, setQr] = useState(false);
+  useEffect(() => { setBlank(!student.photo); }, [student.id, student.photo]);
   const en = activeEnrollmentOf(db, student.id);
   const inst = db.settings.institution;
   useEffect(() => {
@@ -31,7 +34,7 @@ export default function IdCardView({ student }: { student: Student }) {
     w.document.close(); log('Printed');
   };
   const wa = () => {
-    const msg = `Hello ${student.name}, your ${inst.name} ID card (ID ${student.id}${en ? `, desk ${en.deskId}` : ''}) is ready. Please collect it from the reception.`;
+    const msg = `Hello ${student.name}, your ${inst.name} ID card (ID ${student.id}${en ? `, desk ${en.deskId || 'No desk'}` : ''}) is ready. Please collect it from the reception.`;
     openWhatsApp(student.mobile, msg); toast('info', 'Opening the WhatsApp chat — attach the downloaded PDF there if needed.');
   };
   return (
@@ -42,11 +45,13 @@ export default function IdCardView({ student }: { student: Student }) {
         {!ready && <div className="absolute inset-0 bg-card"><Spinner label="Rendering…" /></div>}
       </div>
       <label className="flex items-start gap-2 text-sm max-w-[300px] cursor-pointer"><input type="checkbox" className="mt-1 accent-[#3767C8] w-4 h-4" checked={blank} onChange={e => setBlank(e.target.checked)} /><span><b>Leave photo space blank</b><span className="block text-xs text-mute">Print the card and let the student paste their own passport photo.{!student.photo && " (No photo is saved for this student.)"}</span></span></label>
+      <Button variant="secondary" icon={<Smartphone size={16} />} onClick={() => setQr(true)}>{student.photo ? 'Change photo via mobile (QR)' : 'Upload photo via mobile (QR)'}</Button>
       <div className="flex flex-wrap justify-center gap-2">
         <Button variant="secondary" icon={<Printer size={16} />} onClick={print} disabled={!ready}>Print</Button>
         <Button icon={<Download size={16} />} onClick={pdf} disabled={!ready}>Download PDF</Button>
         <Button variant="success" icon={<MessageCircle size={16} />} onClick={wa} disabled={!ready}>WhatsApp</Button>
       </div>
+      {qr && <PhotoQrModal student={student} onClose={() => setQr(false)} />}
     </div>
   );
 }

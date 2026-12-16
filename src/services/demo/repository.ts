@@ -2,6 +2,7 @@ import type { Category, DB, Enrollment, Expense, FeePlan, Payment, PayMethod, Re
 import { addMonths, fmtDate, CATEGORY_LABEL, isMobile, slotsConflict, SLOT_NAME, todayStr, uid } from '../../utils/format';
 import { buildDesks, CATEGORIES } from '../../utils/desks';
 import { deskInfoMap, enrollmentFin, activeEnrollmentOf } from './selectors';
+import { monthlyFee, moveDifference } from '../../utils/fees';
 
 export type Result<T> = { db: DB; result: T };
 const fail = (m: string): never => { throw new Error(m); };
@@ -61,17 +62,34 @@ export function updateStudent(db: DB, by: string, id: string, s: StudentInput): 
   const next = { ...cur, ...s, name: s.name.trim() };
   return { db: addLog({ ...db, students: db.students.map(x => (x.id === id ? next : x)) }, by, 'Student Updated', `Updated profile of ${next.name}`, id), result: next };
 }
-export function setStudentActive(db: DB, by: string, id: string, active: boolean): Result<void> {
+export function setStudentActive(db: DB, by: string, id: string, active: boolean, refundDeposit?: boolean): Result<true> {
   const st = db.students.find(x => x.id === id) ?? fail('Student not found.');
-  let next: DB = { ...db, students: db.students.map(x => (x.id === id ? { ...x, active, ...(active ? { cancelledOn: undefined, refund: undefined } : { cancelledOn: todayStr() }) } : x)) };
+  let next: DB = { ...db, students: db.students.map(x => (x.id === id ? { ...x, active, ...(active ? { cancelledOn: undefined, refund: undefined } : { cancelledOn: todayStr(), ...(refundDeposit === undefined ? {} : { refund: refundDeposit ? String((lastDeposit(db, id)) / 100) : 'Forfeited' }) }) } : x)) };
   if (!active) {
     const e = activeEnrollmentOf(db, id);
     if (e) next = { ...next, enrollments: next.enrollments.map(x => (x.id === e.id ? { ...x, active: false, endedAt: todayStr() } : x)) };
   }
-  return { db: addLog(next, by, active ? 'Student Activated' : 'Student Deactivated', `${st.name} ${active ? 'activated' : 'deactivated and desk released'}`, id), result: undefined };
+  return { db: addLog(next, by, active ? 'Student Activated' : 'Student Deactivated', `${st.name} ${active ? 'activated' : 'deactivated and desk released'}${!active && refundDeposit !== undefined ? (refundDeposit ? ' · deposit ₹' + lastDeposit(db, id) / 100 + ' returned' : ' · deposit forfeited') : ''}`, id), result: true };
 }
 
-export interface AssignInput { studentId: string; deskId: string; slot: Slot; planId: string; totalFees: number; startDate: string; validTill: string; notes?: string; reservationId?: string; }
+/** Deposit held for a student (from the latest enrollment, paise). */
+export const lastDeposit = (db: DB, studentId: string): number => db.enrollments.filter(e => e.studentId === studentId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.deposit ?? 0;
+const penaltyNotes = (notes: string, amount: number, reason: string): string => (notes ? notes + ' | ' : '') + `Penalty ₹${amount / 100} (${reason}) on ${todayStr()}`;
+/** Charge a penalty (broken chair, damage, late fee …). It is added to the fees so it shows as pending and is collected like any fee; "collectNow" records the payment at once. */
+export function addPenalty(db: DB, by: string, enrId: string, p: { amount: number; reason: string; collectNow?: { method: PayMethod; ref: string } }): Result<{ payment?: Payment }> {
+  const e = db.enrollments.find(x => x.id === enrId) ?? fail('Enrollment not found.');
+  const st = db.students.find(x => x.id === e.studentId) ?? fail('Student not found.');
+  if (!(p.amount > 0)) fail('Penalty amount must be greater than zero.');
+  if (!p.reason.trim()) fail('Enter the reason for the penalty.');
+  let cur: DB = { ...db, enrollments: db.enrollments.map(x => (x.id === enrId ? { ...x, totalFees: x.totalFees + p.amount, notes: penaltyNotes(x.notes, p.amount, p.reason.trim()) } : x)) };
+  cur = addLog(cur, by, 'Penalty Added', `Penalty ₹${p.amount / 100} for ${st.name}: ${p.reason.trim()}`, st.id);
+  let payment: Payment | undefined;
+  if (p.collectNow) { const pr = recordPayment(cur, by, { studentId: st.id, enrollmentId: e.id, amount: p.amount, date: todayStr(), method: p.collectNow.method, ref: p.collectNow.ref, feeMonth: todayStr().slice(0, 7), notes: `Penalty: ${p.reason.trim()}`, kind: 'instalment' }); cur = pr.db; payment = pr.result; }
+  return { db: cur, result: { payment } };
+}
+
+/** deskId '' = admitted without a desk (fee ₹500 a month); the student can be given a desk later with moveToDesk(). */
+export interface AssignInput { studentId: string; deskId: string; slot: Slot; planId: string; totalFees: number; startDate: string; validTill: string; notes?: string; reservationId?: string; regFee?: number; deposit?: number; }
 
 function checkDeskFree(db: DB, deskId: string, slot: Slot, reservationId?: string, ignoreEnrollment?: string) {
   const info = deskInfoMap(db).get(deskId) ?? fail('Desk does not exist.');
@@ -89,25 +107,36 @@ export function assignDesk(db: DB, by: string, a: AssignInput): Result<Enrollmen
   if (!a.planId) fail('Select a fee plan.');
   if (a.totalFees <= 0) fail('Total fees must be greater than zero.');
   if (a.validTill < a.startDate) fail('Validity date cannot be before the start date.');
-  const info = checkDeskFree(db, a.deskId, a.slot, a.reservationId);
+  const info = a.deskId ? checkDeskFree(db, a.deskId, a.slot, a.reservationId) : undefined;
   const en: Enrollment = {
-    id: nextSeq(db.enrollments.map(e => e.id), `ENR${year()}`, 4), studentId: st.id, deskId: a.deskId, category: info.desk.category,
+    id: nextSeq(db.enrollments.map(e => e.id), `ENR${year()}`, 4), studentId: st.id, deskId: a.deskId, category: info?.desk.category ?? 'general', regFee: a.regFee ?? 0, deposit: a.deposit ?? 0,
     slot: a.slot, planId: a.planId, totalFees: a.totalFees, startDate: a.startDate, validTill: a.validTill, active: true,
     notes: a.notes ?? '', createdBy: by, createdAt: new Date().toISOString(), deskAssignedBy: by,
   };
   let next: DB = { ...db, enrollments: [en, ...db.enrollments] };
   if (a.reservationId) next = { ...next, reservations: next.reservations.map(r => (r.id === a.reservationId ? { ...r, status: 'converted' } : r)) };
-  return { db: addLog(next, by, 'Desk Assigned', `Assigned ${a.deskId} (${SLOT_NAME[a.slot]}) to ${st.name}`, st.id), result: en };
+  return { db: addLog(next, by, 'Desk Assigned', a.deskId ? `Assigned ${a.deskId} (${SLOT_NAME[a.slot]}) to ${st.name}` : `${st.name} admitted without a desk (waiting for a desk)`, st.id), result: en };
 }
 export function updateAssignment(db: DB, by: string, enrId: string, p: { slot: Slot; validTill: string; totalFees: number }): Result<void> {
   const e = db.enrollments.find(x => x.id === enrId) ?? fail('Enrollment not found.');
   if (p.validTill < e.startDate) fail('Validity date cannot be before the start date.');
   if (p.totalFees <= 0) fail('Total fees must be greater than zero.');
-  checkDeskFree(db, e.deskId, p.slot, undefined, e.id);
+  if (e.deskId) checkDeskFree(db, e.deskId, p.slot, undefined, e.id);
   const paid = enrollmentFin(db, enrId).paid;
   if (p.totalFees < paid) fail('Total fees cannot be lower than the amount already paid.');
   const st = db.students.find(s => s.id === e.studentId);
   return { db: addLog({ ...db, enrollments: db.enrollments.map(x => (x.id === enrId ? { ...x, ...p, deskAssignedBy: by } : x)) }, by, 'Assignment Edited', `Edited assignment of ${e.deskId} for ${st?.name}`, e.studentId), result: undefined };
+}
+/** Give a desk to a student who was admitted without one. The fee follows the desk's tariff: the monthly difference for the days left is added. */
+export function moveToDesk(db: DB, by: string, enrId: string, deskId: string): Result<Enrollment> {
+  const e = db.enrollments.find(x => x.id === enrId && x.active) ?? fail('Enrollment not found.');
+  if (e.deskId) fail('This student already has a desk.');
+  const st = db.students.find(s => s.id === e.studentId) ?? fail('Student not found.');
+  const info = checkDeskFree(db, deskId, e.slot);
+  if (info.desk.category === 'girls' && st.gender !== 'F') fail('Girls desks are for female students.');
+  const diff = moveDifference(monthlyFee(''), monthlyFee(deskId) || monthlyFee(''), todayStr() > e.startDate ? todayStr() : e.startDate, e.validTill);
+  const next: Enrollment = { ...e, deskId, category: info.desk.category, totalFees: Math.max(0, e.totalFees + diff), deskAssignedBy: by };
+  return { db: addLog({ ...db, enrollments: db.enrollments.map(x => (x.id === e.id ? next : x)) }, by, 'Desk Assigned', `Assigned ${deskId} to ${st.name}, who was waiting without a desk (fee ${diff >= 0 ? '+' : '−'}₹${Math.abs(diff) / 100} for this period)`, st.id), result: next };
 }
 export function releaseDesk(db: DB, by: string, enrId: string, opt: { reason?: string; date?: string } = {}): Result<void> {
   const e = db.enrollments.find(x => x.id === enrId) ?? fail('Enrollment not found.');
@@ -154,7 +183,7 @@ export function recordPayment(db: DB, by: string, p: PaymentInput): Result<Payme
   return { db: addLog({ ...db, payments: [pay, ...db.payments] }, by, 'Payment Collected', `Collected ₹${p.amount / 100} from ${st.name} (${pay.receiptNo})`, st.id), result: pay };
 }
 
-export interface RenewInput { enrollmentId: string; planId: string; start: string; validTill: string; fees: number; payNow: number; date: string; method: PayMethod; ref: string; notes: string; }
+export interface RenewInput { enrollmentId: string; planId: string; start: string; validTill: string; fees: number; payNow: number; date: string; method: PayMethod; ref: string; notes: string; penalty?: number; penaltyNote?: string; }
 /** Extend an active enrollment by another period (e.g. month 2), add its fee, and optionally collect payment in one step. */
 export function renewEnrollment(db: DB, by: string, r: RenewInput): Result<{ payment?: Payment }> {
   const en = db.enrollments.find(e => e.id === r.enrollmentId) ?? fail('Enrollment not found.');
@@ -167,10 +196,11 @@ export function renewEnrollment(db: DB, by: string, r: RenewInput): Result<{ pay
   if (r.validTill <= en.validTill) fail(`New validity must be after the current validity (${en.validTill}).`);
   if (r.payNow < 0) fail('Payment cannot be negative.');
   const before = enrollmentFin(db, en.id);
-  if (r.payNow > before.pending + r.fees) fail('Payment exceeds the total amount due.');
+  const pen = r.penalty ?? 0; if (pen < 0) fail('Penalty cannot be negative.');
+  if (r.payNow > before.pending + r.fees + pen) fail('Payment exceeds the total amount due.');
   const renewal = { id: uid('RN'), date: todayStr(), planId: r.planId, from: r.start, to: r.validTill, fees: r.fees, by };
-  let cur: DB = { ...db, enrollments: db.enrollments.map(e => (e.id === en.id ? { ...e, planId: r.planId, totalFees: e.totalFees + r.fees, validTill: r.validTill, renewals: [...(e.renewals ?? []), renewal] } : e)) };
-  cur = addLog(cur, by, 'Enrollment Renewed', `${st.name} renewed ${en.deskId} for ${fmtDate(r.start)} – ${fmtDate(r.validTill)} (₹${r.fees / 100})`, en.studentId);
+  let cur: DB = { ...db, enrollments: db.enrollments.map(e => (e.id === en.id ? { ...e, planId: r.planId, totalFees: e.totalFees + r.fees + pen, notes: pen ? penaltyNotes(e.notes, pen, r.penaltyNote || 'Late fee') : e.notes, validTill: r.validTill, renewals: [...(e.renewals ?? []), renewal] } : e)) };
+  cur = addLog(cur, by, 'Enrollment Renewed', `${st.name} renewed ${en.deskId || 'without desk'} for ${fmtDate(r.start)} – ${fmtDate(r.validTill)} (₹${r.fees / 100})${pen ? ' + penalty ₹' + pen / 100 + ' (' + (r.penaltyNote || 'Late fee') + ')' : ''}`, en.studentId);
   let payment: Payment | undefined;
   if (r.payNow > 0) {
     const period = `${fmtDate(r.start)} – ${fmtDate(r.validTill)}`;
@@ -180,16 +210,16 @@ export function renewEnrollment(db: DB, by: string, r: RenewInput): Result<{ pay
   return { db: cur, result: { payment } };
 }
 
-export interface EnrollInput { student: StudentInput; existingStudentId?: string; deskId: string; slot: Slot; planId: string; totalFees: number; startDate: string; validTill: string; initialPayment: number; method: PayMethod; ref: string; notes: string; reservationId?: string; }
+export interface EnrollInput { regFee?: number; deposit?: number; student: StudentInput; existingStudentId?: string; deskId: string; slot: Slot; planId: string; totalFees: number; startDate: string; validTill: string; initialPayment: number; method: PayMethod; ref: string; notes: string; reservationId?: string; }
 export function enrollStudent(db: DB, by: string, i: EnrollInput): Result<{ student: Student; enrollment: Enrollment; payment?: Payment }> {
   let cur = db; let student: Student;
   if (i.existingStudentId) student = db.students.find(s => s.id === i.existingStudentId) ?? fail('Student not found.');
   else { const r = addStudent(cur, by, i.student); cur = r.db; student = r.result; }
   if (i.initialPayment < 0) fail('Initial payment cannot be negative.');
   if (i.initialPayment > i.totalFees) fail('Initial payment cannot exceed total fees.');
-  const a = assignDesk(cur, by, { studentId: student.id, deskId: i.deskId, slot: i.slot, planId: i.planId, totalFees: i.totalFees, startDate: i.startDate, validTill: i.validTill, notes: i.notes, reservationId: i.reservationId });
+  const a = assignDesk(cur, by, { studentId: student.id, deskId: i.deskId, slot: i.slot, planId: i.planId, totalFees: i.totalFees, startDate: i.startDate, validTill: i.validTill, notes: i.notes, reservationId: i.reservationId, regFee: i.regFee, deposit: i.deposit });
   cur = a.db;
-  cur = addLog(cur, by, 'Admission Created', `Admission created for ${student.name} — desk ${i.deskId}`, student.id);
+  cur = addLog(cur, by, 'Admission Created', `Admission created for ${student.name} — ${i.deskId ? 'desk ' + i.deskId : 'no desk yet'}`, student.id);
   let payment: Payment | undefined;
   if (i.initialPayment > 0) {
     const pr = recordPayment(cur, by, { studentId: student.id, enrollmentId: a.result.id, amount: i.initialPayment, date: i.startDate > todayStr() ? todayStr() : i.startDate, method: i.method, ref: i.ref, feeMonth: i.startDate.slice(0, 7), notes: 'Initial payment', kind: 'admission' });

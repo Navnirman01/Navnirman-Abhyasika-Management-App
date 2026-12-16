@@ -55,6 +55,10 @@ export default function DeskOverviewPage() {
           );
         })}
       </div>
+      {(() => { const n = db.enrollments.filter(e => e.active && !e.deskId).length; return (
+        <Link to="/admin/desks/without-desk"><Card className="mt-4 p-4 flex items-center justify-between gap-3 hover:shadow-md transition border-l-4 border-l-warn">
+          <div><div className="font-semibold">Without desk · {n} student{n === 1 ? '' : 's'} waiting</div><div className="text-sm text-mute">Admitted students who have no desk yet (₹500 / month). Give them a desk as soon as one is free.</div></div>
+          <Button size="sm" icon={<ArrowRight size={16} />}>Open</Button></Card></Link>); })()}
       {branch.layout === 'plan107' && <Card className="p-3 sm:p-4 mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><div className="font-semibold">Hall Floor Plan <span className="text-mute font-normal text-sm">· all sections, seats 1–107</span></div><Legend /></div>
         <div className="grid lg:grid-cols-2 gap-3 items-start">

@@ -14,6 +14,7 @@ export const Legend = () => (
     {(Object.keys(STATUS_META) as DeskStatus[]).map(s => (
       <span key={s} className="inline-flex items-center gap-1.5 text-xs text-mute"><span className={cx('w-3 h-3 rounded', STATUS_META[s].dot)} />{STATUS_META[s].label}</span>
     ))}
+    <span className="inline-flex items-center gap-1.5 text-xs text-mute"><span className="w-3 h-3 rounded ring-2 ring-[#D4A02B] bg-card" />Premium desk (₹700+)</span>
   </div>
 );
 

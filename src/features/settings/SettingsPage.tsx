@@ -26,7 +26,7 @@ export default function SettingsPage() {
       <Tabs value={tab as string} onChange={t => setTab(t as Tab)} tabs={[{ id: 'inst', label: 'Institution' }, { id: 'desks', label: 'Desks' }, { id: 'fees', label: 'Fees' }, { id: 'staff', label: 'Staff' }, { id: 'receipt', label: 'Receipts' }, { id: 'look', label: 'Appearance' }].concat(mode === 'demo' ? [{ id: 'data', label: 'Demo Data' }] : [])} />
       <Card className="p-5 mt-4 max-w-3xl">
         {tab === 'inst' && (<div className="space-y-4">
-          <div className="flex items-center gap-4"><Logo size={64} /><div className="text-sm text-mute">Built-in logo is used on receipts, ID cards and the app.</div></div>
+          <div className="flex items-center gap-4"><Logo size={72} /><div className="text-sm text-mute">The Navnirman Abhyasika logo is used on receipts, ID cards and the app.</div></div>
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Institution name (English)"><Input value={d.institution.name} onChange={e => inst('name', e.target.value)} /></Field>
             <Field label="Institution name (Marathi)"><Input className="font-mr" value={d.institution.nameMr} onChange={e => inst('nameMr', e.target.value)} /></Field>
@@ -51,7 +51,7 @@ export default function SettingsPage() {
               <Field label={i === 0 ? 'Price (₹)' : ''}><Input type="number" min={0} value={p.price / 100} onChange={e => setD({ ...d, plans: d.plans.map(x => x.id === p.id ? { ...x, price: toPaise(e.target.value) } : x) })} /></Field>
               <Button variant="ghost" aria-label="Remove plan" disabled={d.plans.length <= 1} onClick={() => setD({ ...d, plans: d.plans.filter(x => x.id !== p.id) })}><Trash2 size={16} className="text-bad" /></Button>
             </div>))}
-          <div className="text-xs text-mute">Morning / Evening slots default to 70% of these prices. Preview: {d.plans.map(p => `${p.name} ${inr(p.price)}`).join(' · ')}</div>
+          <div className="text-xs text-mute">Fees now follow the desk tariff (see fees.ts). Old plan prices are only a fallback. Preview: {d.plans.map(p => `${p.name} ${inr(p.price)}`).join(' · ')}</div>
           <div className="flex gap-2"><Button variant="secondary" icon={<Plus size={14} />} onClick={() => setD({ ...d, plans: [...d.plans, { id: 'p' + Date.now(), name: 'New plan', months: 1, price: 100000 }] })}>Add plan</Button><Button onClick={() => save('Fee plans saved.')}>Save fee plans</Button></div></div>)}
         {tab === 'staff' && (<div className="space-y-3">{db.staff.map(s => <div key={s.id} className="flex items-center justify-between p-3 rounded-xl bg-tint"><div><div className="font-medium">{s.name}</div><div className="text-xs text-mute">{s.role}</div></div>{mode === 'demo' && <Badge tone="orange">Demo</Badge>}</div>)}<Link to="/admin/staff"><Button variant="secondary">Manage staff profiles</Button></Link></div>)}
         {tab === 'receipt' && (<div className="space-y-4"><Field label="Receipt number prefix" hint={`Example: ${d.receiptPrefix}${new Date().getFullYear()}0001. Applies to new receipts only.`}><Input value={d.receiptPrefix} maxLength={8} onChange={e => setD({ ...d, receiptPrefix: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} /></Field>

@@ -25,6 +25,8 @@ export interface Enrollment {
   notes: string; createdBy: string; createdAt: string; deskAssignedBy: string;
   /** true = migrated from the old paper/Excel records, not created by a staff member in this app */
   imported?: boolean;
+  /** Registration fee and deposit taken at admission, in paise. They are part of totalFees for new admissions; for imported records they were paid before the app was used. */
+  regFee?: number; deposit?: number;
 }
 export interface Payment {
   id: string; receiptNo: string; studentId: string; enrollmentId: string; amount: number; date: string;

@@ -2,12 +2,14 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from '../layouts/AppLayout';
 import LoginPage from '../pages/LoginPage';
+import PhotoUploadPage from '../pages/PhotoUploadPage';
 import { Spinner } from '../components/ui';
 import { useApp } from '../contexts/AppContext';
 
 const L = <T extends { default: React.ComponentType }>(f: () => Promise<T>) => lazy(f);
 const Dashboard = L(() => import('../features/dashboard/DashboardPage'));
 const DeskOverview = L(() => import('../features/desk-management/DeskOverviewPage'));
+const NoDesk = L(() => import('../features/desk-management/NoDeskPage'));
 const DeskCategory = L(() => import('../features/desk-management/DeskCategoryPage'));
 const Students = L(() => import('../features/students/StudentsPage'));
 const StudentProfile = L(() => import('../features/students/StudentProfilePage'));
@@ -33,9 +35,11 @@ export default function AppRoutes() {
     <Suspense fallback={<Spinner />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/photo/:token" element={<PhotoUploadPage />} />
         <Route path="/admin" element={<Guard><AppLayout /></Guard>}>
           <Route index element={<Dashboard />} />
           <Route path="desks" element={<DeskOverview />} />
+          <Route path="desks/without-desk" element={<NoDesk />} />
           <Route path="desks/:cat" element={<DeskCategory />} />
           <Route path="students" element={<Students />} />
           <Route path="students/:id" element={<StudentProfile />} />

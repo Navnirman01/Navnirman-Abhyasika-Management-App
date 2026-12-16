@@ -4,25 +4,30 @@ import { ArrowRightLeft, History, Hammer, Pencil, Phone, Plus, UserCheck, UserPl
 import { useApp } from '../../contexts/AppContext';
 import { Avatar, Badge, Button, ConfirmDialog, Field, Input, Modal, Select, Textarea } from '../../components/ui';
 import { StatusBadge } from './parts';
-import { CATEGORY_LABEL, fmtDate, inr, SLOT_LABEL, SLOT_NAME, slotsConflict, todayStr, addDays } from '../../utils/format';
+import { CATEGORY_LABEL, fmtDate, inr, SHIFTS, SLOT_NAME, slotsConflict, todayStr, addDays } from '../../utils/format';
 import { enrollmentFin, studentById } from '../../services/demo/selectors';
 import * as repo from '../../services/demo/repository';
 import type { Enrollment, Slot } from '../../types';
 import { usePlan } from '../enrollments/usePlan';
 import { toPaise } from '../../utils/format';
+import { isPremiumDesk, monthlyFee, periodFee, planPrice, slotFee } from '../../utils/fees';
 
 export function AssignModal({ deskId, reservationId, onClose }: { deskId: string; reservationId?: string; onClose: () => void }) {
   const { db, deskMap, act } = useApp();
   const info = deskMap.get(deskId)!;
-  const free = (['full', 'morning', 'evening'] as Slot[]).filter(s => !info.enrollments.some(e => slotsConflict(e.slot, s)));
-  const [slot, setSlot] = useState<Slot>(free[0] ?? 'full');
+  const free = SHIFTS.filter(s => !info.enrollments.some(e => slotsConflict(e.slot, s)));
+  const [slot, setSlot] = useState<Slot>(free[0] ?? 'morning');
   const [q, setQ] = useState(''); const [sid, setSid] = useState('');
-  const p = usePlan(db.settings.plans, slot);
+  const monthly = monthlyFee(deskId);
+  const p = usePlan(db.settings.plans, slot, undefined, undefined, monthly);
   const [notes, setNotes] = useState('');
-  const candidates = db.students.filter(s => s.active && !db.enrollments.some(e => e.studentId === s.id && e.active) &&
+  /* students with no desk at all, and students admitted without a desk (they are given this desk) */
+  const waitingEnr = (id: string) => db.enrollments.find(e => e.studentId === id && e.active && !e.deskId);
+  const candidates = db.students.filter(s => s.active && !db.enrollments.some(e => e.studentId === s.id && e.active && e.deskId) &&
     (info.desk.category !== 'girls' || s.gender === 'F') && (!q || (s.name + s.id + s.mobile).toLowerCase().includes(q.toLowerCase())));
   const submit = () => {
-    const r = act((d, by) => repo.assignDesk(d, by, { studentId: sid, deskId, slot, planId: p.planId, totalFees: toPaise(p.total), startDate: p.start, validTill: p.validTill, notes, reservationId }), `Desk ${deskId} assigned.`);
+    const w = waitingEnr(sid);
+    const r = w ? act((d, by) => repo.moveToDesk(d, by, w.id, deskId), `Desk ${deskId} assigned.`) : act((d, by) => repo.assignDesk(d, by, { studentId: sid, deskId, slot, planId: p.planId, totalFees: toPaise(p.total), startDate: p.start, validTill: p.validTill, notes, reservationId }), `Desk ${deskId} assigned.`);
     if (r) onClose();
   };
   return (
@@ -35,19 +40,19 @@ export function AssignModal({ deskId, reservationId, onClose }: { deskId: string
         <Field label={`Student (${candidates.length} matches)`}>
           <Select value={sid} onChange={e => setSid(e.target.value)} size={1}>
             <option value="">— Select student —</option>
-            {candidates.slice(0, 80).map(s => <option key={s.id} value={s.id}>{s.name} · {s.id}</option>)}
+            {candidates.slice(0, 80).map(s => <option key={s.id} value={s.id}>{s.name} · {s.id}{waitingEnr(s.id) ? ' · waiting (no desk)' : ''}</option>)}
           </Select>
         </Field>
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Time slot">
             <Select value={slot} onChange={e => setSlot(e.target.value as Slot)}>
-              {(['full', 'morning', 'evening'] as Slot[]).map(s => <option key={s} value={s} disabled={!free.includes(s)}>{SLOT_NAME[s]} ({SLOT_LABEL[s]}){!free.includes(s) ? ' — taken' : ''}</option>)}
+              {SHIFTS.map(s => <option key={s} value={s} disabled={!free.includes(s)}>{SLOT_NAME[s]}{!free.includes(s) ? ' — taken' : ''}</option>)}
             </Select>
           </Field>
-          <Field label="Fee plan"><Select value={p.planId} onChange={e => p.setPlanId(e.target.value)}>{db.settings.plans.map(x => <option key={x.id} value={x.id}>{x.name} — {inr(x.price)}</option>)}</Select></Field>
+          <Field label="Fee plan"><Select value={p.planId} onChange={e => p.setPlanId(e.target.value)}>{p.plans.map(x => <option key={x.id} value={x.id}>{x.name} — {inr(monthly ? planPrice(slotFee(monthly, slot), x.months) : x.price)}</option>)}</Select></Field>
           <Field label="Start date"><Input type="date" value={p.start} onChange={e => p.setStart(e.target.value)} /></Field>
           <Field label="Valid till"><Input type="date" value={p.validTill} onChange={e => p.setValidTill(e.target.value)} /></Field>
-          <Field label="Total fees (₹)" hint="Morning/Evening slots default to 70% of the plan price."><Input type="number" min={0} value={p.total} onChange={e => p.setTotal(e.target.value)} /></Field>
+          <Field label="Total fees (₹)"><Input type="number" min={0} value={p.total} onChange={e => p.setTotal(e.target.value)} /></Field>
         </div>
         <Field label="Notes"><Textarea value={notes} onChange={e => setNotes(e.target.value)} /></Field>
       </div>
@@ -60,10 +65,10 @@ export function ReleaseModal({ en, onClose }: { en: Enrollment; onClose: () => v
   const st = studentById(db, en.studentId);
   const [reason, setReason] = useState('Left the library'); const [note, setNote] = useState(''); const [date, setDate] = useState(todayStr());
   return (
-    <Modal title={`Release desk ${en.deskId}`} size="sm" onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
-      <Button variant="danger" onClick={() => { if (act((d, by) => repo.releaseDesk(d, by, en.id, { reason: note ? `${reason} (${note})` : reason, date }), `Desk ${en.deskId} released — it can now be assigned to someone else.`) !== undefined) onClose(); }}>Release desk</Button></>}>
+    <Modal title={`Release desk ${en.deskId || 'No desk'}`} size="sm" onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
+      <Button variant="danger" onClick={() => { if (act((d, by) => repo.releaseDesk(d, by, en.id, { reason: note ? `${reason} (${note})` : reason, date }), `Desk ${en.deskId || 'No desk'} released — it can now be assigned to someone else.`) !== undefined) onClose(); }}>Release desk</Button></>}>
       <div className="space-y-3">
-        <div className="rounded-xl bg-tint p-3 text-sm"><b>{st?.name}</b> will no longer hold desk <b>{en.deskId}</b>. The student's profile, admission form, payments and receipts are <b>kept</b>, and they can be enrolled again on any desk later.</div>
+        <div className="rounded-xl bg-tint p-3 text-sm"><b>{st?.name}</b> will no longer hold desk <b>{en.deskId || 'No desk'}</b>. The student's profile, admission form, payments and receipts are <b>kept</b>, and they can be enrolled again on any desk later.</div>
         <Field label="Reason"><Select value={reason} onChange={e => setReason(e.target.value)}>{['Left the library', 'Exam completed', 'Shifted to another city', 'Fees not paid', 'Moved to another desk', 'Other'].map(r => <option key={r}>{r}</option>)}</Select></Field>
         <Field label="Leaving date"><Input type="date" max={todayStr()} min={en.startDate} value={date} onChange={e => setDate(e.target.value)} /></Field>
         <Field label="Note (optional)"><Input value={note} onChange={e => setNote(e.target.value)} /></Field>
@@ -76,10 +81,10 @@ function EditAssignment({ en, onClose }: { en: Enrollment; onClose: () => void }
   const { act } = useApp();
   const [slot, setSlot] = useState<Slot>(en.slot); const [valid, setValid] = useState(en.validTill); const [total, setTotal] = useState(String(en.totalFees / 100));
   return (
-    <Modal title={`Edit assignment — ${en.deskId}`} size="sm" onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
+    <Modal title={`Edit assignment — ${en.deskId || 'No desk'}`} size="sm" onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
       <Button onClick={() => { if (act((d, by) => repo.updateAssignment(d, by, en.id, { slot, validTill: valid, totalFees: toPaise(total) }), 'Assignment updated.')) onClose(); }}>Save</Button></>}>
       <div className="space-y-3">
-        <Field label="Time slot"><Select value={slot} onChange={e => setSlot(e.target.value as Slot)}>{(['full', 'morning', 'evening'] as Slot[]).map(s => <option key={s} value={s}>{SLOT_NAME[s]} ({SLOT_LABEL[s]})</option>)}</Select></Field>
+        <Field label="Shift"><Select value={slot} onChange={e => setSlot(e.target.value as Slot)}>{(en.slot === 'full' ? ['full' as Slot, ...SHIFTS] : SHIFTS).map(s => <option key={s} value={s}>{SLOT_NAME[s]}</option>)}</Select></Field>
         <Field label="Valid till"><Input type="date" value={valid} onChange={e => setValid(e.target.value)} /></Field>
         <Field label="Total fees (₹)"><Input type="number" value={total} onChange={e => setTotal(e.target.value)} /></Field>
       </div>
@@ -95,16 +100,17 @@ export default function DeskModal({ deskId, onClose }: { deskId: string; onClose
   const [rv, setRv] = useState({ name: '', mobile: '', until: addDays(todayStr(), 3), note: '' });
   if (!info) return null;
   const { desk, status } = info;
-  const freeSlot = (['morning', 'evening'] as Slot[]).some(s => !info.enrollments.some(e => slotsConflict(e.slot, s))) && status === 'occupied';
+  const freeSlot = SHIFTS.some(s => !info.enrollments.some(e => slotsConflict(e.slot, s))) && status === 'occupied';
 
   return (
     <>
       <Modal onClose={onClose} size="md" title={<span className="flex items-center gap-2">Desk {desk.id} <StatusBadge status={status} /></span>}
         footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
-        <div className="grid grid-cols-3 gap-3 text-sm mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm mb-4">
           <div><div className="text-xs text-mute">Category</div><b>{CATEGORY_LABEL[desk.category]}</b></div>
           <div><div className="text-xs text-mute">Section</div><b>Section {desk.section}</b></div>
           <div><div className="text-xs text-mute">Desk number</div><b>{desk.id}</b></div>
+          <div><div className="text-xs text-mute">Monthly fee</div><b className={isPremiumDesk(desk.id) ? 'text-[#B57F0E]' : ''}>{inr(monthlyFee(desk.id))}{isPremiumDesk(desk.id) ? ' ★' : ''}</b></div>
         </div>
 
         {status === 'occupied' && info.enrollments.map(en => {
@@ -120,7 +126,7 @@ export default function DeskModal({ deskId, onClose }: { deskId: string; onClose
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 <div><dt className="text-xs text-mute">Enrollment date</dt><dd>{fmtDate(en.startDate)}</dd></div>
                 <div><dt className="text-xs text-mute">Valid till</dt><dd className={en.validTill < todayStr() ? 'text-bad font-medium' : ''}>{fmtDate(en.validTill)}</dd></div>
-                <div><dt className="text-xs text-mute">Assigned time</dt><dd>{SLOT_NAME[en.slot]} · {SLOT_LABEL[en.slot]}</dd></div>
+                <div><dt className="text-xs text-mute">Assigned time</dt><dd>{SLOT_NAME[en.slot]}</dd></div>
                 <div><dt className="text-xs text-mute">Fee plan</dt><dd>{db.settings.plans.find(p => p.id === en.planId)?.name ?? '—'} · {inr(en.totalFees)}</dd></div>
                 <div><dt className="text-xs text-mute">Paid</dt><dd>{inr(fin.paid)}</dd></div>
                 <div><dt className="text-xs text-mute">Pending fees</dt><dd className={fin.pending ? 'text-bad font-semibold' : 'text-ok font-semibold'}>{inr(fin.pending)}</dd></div>
@@ -138,7 +144,7 @@ export default function DeskModal({ deskId, onClose }: { deskId: string; onClose
 
         {status === 'available' && (
           <div className="space-y-4">
-            <div className="rounded-xl bg-brand/[.07] border border-brand/20 p-4 text-sm">This desk is available for assignment in all time slots.</div>
+            <div className="rounded-xl bg-brand/[.07] border border-brand/20 p-4 text-sm">This desk is available for the Morning and Night shifts · {inr(monthlyFee(desk.id))} / month.</div>
             <div className="flex flex-wrap gap-2">
               <Button icon={<UserCheck size={16} />} onClick={() => setSub('assign')}>Assign Student</Button>
               <Button variant="secondary" icon={<UserPlus size={16} />} onClick={() => { nav(`/admin/enrollments/new?desk=${desk.id}`); onClose(); }}>New Enrollment</Button>

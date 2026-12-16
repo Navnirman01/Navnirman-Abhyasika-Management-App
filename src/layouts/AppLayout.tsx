@@ -4,8 +4,9 @@ import { Activity, Armchair, Bell, BookmarkCheck, ChevronRight, ClipboardList, C
 import { useApp, useInstall, useOnline } from '../contexts/AppContext';
 import { Logo } from '../components/Logo';
 import { BranchSwitcher } from '../components/BranchSwitcher';
+import { lateDays } from '../utils/fees';
 import { Avatar, Badge, Button, Modal, cx } from '../components/ui';
-import { fmtDate, daysBetween, todayStr, CATEGORY_LABEL } from '../utils/format';
+import { addDays, fmtDate, daysBetween, todayStr, CATEGORY_LABEL } from '../utils/format';
 import type { Category } from '../types';
 
 export const NAV = [
@@ -30,7 +31,7 @@ function SidebarContent({ onNav, compact = false, pinned = true, onTogglePin }: 
     <div className="h-full flex flex-col sidebar-bg text-white overflow-hidden">
       <div className="pt-safe">
         <div className={cx('flex items-center gap-3 border-b border-white/10', compact ? 'justify-center px-2 pt-5 pb-4' : 'px-5 pt-5 pb-4')}>
-          <Logo size={compact ? 38 : 44} />
+          <Logo onDark size={compact ? 32 : 40} />
           {!compact && (<>
             <div className="min-w-0 flex-1"><div className="font-mrd text-[18px] leading-tight truncate">{db.settings.institution.nameMr}</div><div className="text-[9px] tracking-[.2em] uppercase text-white/50 truncate">{db.settings.institution.name}</div></div>
           </>)}
@@ -77,7 +78,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
         <div className="h-full flex flex-col sidebar-bg text-white overflow-hidden">
           <div className="pt-safe">
             <div className="flex items-center gap-3 pl-4 pr-3 pt-4 pb-3 border-b border-white/10">
-              <Logo size={40} />
+              <Logo onDark size={38} />
               <div className="min-w-0 flex-1"><div className="font-mrd text-[16px] leading-tight truncate">{db.settings.institution.nameMr}</div><div className="text-[8.5px] tracking-[.18em] uppercase text-white/50 truncate">{db.settings.institution.name}</div></div>
               <button onClick={onClose} className="w-8 h-8 shrink-0 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 inline-flex items-center justify-center" aria-label="Close menu"><X size={17} /></button>
             </div>
@@ -144,8 +145,8 @@ function Notifications() {
     const t = todayStr(); const out: { id: string; text: string; to: string; tone: 'orange' | 'red' | 'blue' }[] = [];
     db.enrollments.filter(e => e.active).forEach(e => {
       const d = daysBetween(t, e.validTill); const s = db.students.find(x => x.id === e.studentId);
-      if (d < 0) out.push({ id: e.id, text: `${s?.name}'s validity on ${e.deskId} has expired`, to: `/admin/students/${e.studentId}`, tone: 'red' });
-      else if (d <= 5) out.push({ id: e.id, text: `${s?.name}'s validity ends in ${d} day${d === 1 ? '' : 's'} (${e.deskId})`, to: `/admin/students/${e.studentId}`, tone: 'orange' });
+      if (d < 0) { const late = lateDays(addDays(e.validTill, 1), t); out.push({ id: e.id, text: `${s?.name}'s renewal is overdue (${e.deskId || 'No desk'})${late > 0 ? ' — ' + late + ' day' + (late === 1 ? '' : 's') + ' late, add late penalty' : ''}`, to: `/admin/payments?student=${e.studentId}`, tone: 'red' }); }
+      else if (d <= 7) out.push({ id: e.id, text: `Renewal due: ${s?.name} — valid till ${fmtDate(e.validTill)} (${e.deskId || 'No desk'}). Renew from ${fmtDate(addDays(e.validTill, 1))}`, to: `/admin/payments?student=${e.studentId}`, tone: 'orange' });
     });
     db.reservations.filter(r => r.status === 'active' && daysBetween(t, r.until) <= 2 && r.until >= t).forEach(r => out.push({ id: r.id, text: `Reservation of ${r.deskId} (${r.name}) ends ${fmtDate(r.until)}`, to: '/admin/bookings', tone: 'blue' }));
     return out;

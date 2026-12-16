@@ -175,3 +175,39 @@ export async function persist(prev: DB, next: DB, b: Branch): Promise<void> {
   await removeRows('expenses', d.expenses.remove);
   await removeRows('desks', d.desks.remove);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Student photos. Files are tiny JPEGs (≤ 25 KB) kept in Storage; the student row stores only the path.
+// ---------------------------------------------------------------------------------------------
+const rand = (): string => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+const NEEDS_SQL = ' (If this keeps happening, run database/photo-upload.sql once in the Supabase SQL Editor.)';
+
+/** Staff: upload a photo picked in the student form; returns the public image URL. */
+export async function uploadStaffPhoto(blob: Blob): Promise<string> {
+  const path = `staff/${rand()}.jpg`;
+  const { error } = await sb().storage.from(M.PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+  if (error) throw new Error(friendly(error) + NEEDS_SQL);
+  return sb().storage.from(M.PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+export interface PhotoLinkInfo { ok: boolean; reason?: 'invalid' | 'used' | 'expired'; name?: string; secondsLeft?: number; }
+/** Staff: make a QR link (valid 30 minutes, one use) for one student. */
+export async function createPhotoLink(studentId: string, b: Branch): Promise<{ token: string; secondsLeft: number }> {
+  const { data, error } = await sb().rpc('create_photo_link', { p_student_id: pfxOf(b) + studentId });
+  if (error) throw new Error(friendly(error) + NEEDS_SQL);
+  return { token: String(data), secondsLeft: 30 * 60 };
+}
+export async function photoLinkInfo(token: string): Promise<PhotoLinkInfo> {
+  const { data, error } = await sb().rpc('photo_link_info', { p_token: token });
+  if (error) throw new Error(friendly(error));
+  const d = data as { ok: boolean; reason?: PhotoLinkInfo['reason']; name?: string; seconds_left?: number };
+  return { ok: !!d.ok, reason: d.reason, name: d.name, secondsLeft: d.seconds_left };
+}
+/** Student's phone: upload the compressed photo and attach it to the student. */
+export async function submitPhotoByLink(token: string, blob: Blob): Promise<void> {
+  const path = `${token}/${rand()}.jpg`;
+  const up = await sb().storage.from(M.PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+  if (up.error) throw new Error(/row-level security|not allowed|unauthorized/i.test(up.error.message) ? 'This link has expired or was already used. Ask the library for a new QR code.' : friendly(up.error));
+  const { error } = await sb().rpc('submit_student_photo', { p_token: token, p_path: path });
+  if (error) throw new Error(friendly(error));
+}

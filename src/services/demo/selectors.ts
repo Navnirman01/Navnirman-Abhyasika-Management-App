@@ -8,7 +8,10 @@ export const studentById = (db: DB, id: string): Student | undefined => db.stude
 export const staffName = (db: DB, id?: string): string => db.staff.find(s => s.id === id)?.name ?? '—';
 /** Who gets the credit for a record: nobody when it was migrated from the old records. */
 export const creditName = (db: DB, id: string | undefined, imported?: boolean): string => (imported ? 'Imported' : staffName(db, id));
-export const activeEnrollmentOf = (db: DB, studentId: string): Enrollment | undefined =>
+/** Admission date (DOA) of the student's current admission: the earliest enrollment start. Deposit refund counts 3 months from it. */
+export const admissionDate = (db: DB, studentId: string): string =>
+  db.enrollments.filter(e => e.studentId === studentId).map(e => e.startDate).sort()[0] ?? db.students.find(s => s.id === studentId)?.createdAt.slice(0, 10) ?? '';
+export const activeEnrollmentOf =(db: DB, studentId: string): Enrollment | undefined =>
   db.enrollments.find(e => e.studentId === studentId && e.active);
 
 export function deskInfoMap(db: DB): Map<string, DeskInfo> {

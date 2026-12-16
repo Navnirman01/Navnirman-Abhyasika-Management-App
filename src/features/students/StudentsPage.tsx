@@ -5,7 +5,7 @@ import StudentImportModal from './StudentImportModal';
 import { useApp } from '../../contexts/AppContext';
 import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Pager, Select, TableCard } from '../../components/ui';
 import { activeEnrollmentOf, studentFin } from '../../services/demo/selectors';
-import { CATEGORY_LABEL, fmtDate, inr } from '../../utils/format';
+import { CATEGORY_LABEL, fmtDate, inr, enrCategory } from '../../utils/format';
 import StudentFormModal from './StudentFormModal';
 
 const PER = 15;
@@ -16,11 +16,11 @@ export default function StudentsPage() {
   const [page, setPage] = useState(1); const [add, setAdd] = useState(sp.get("add") === "1");
   const rows = useMemo(() => db.students.map(s => ({ s, e: activeEnrollmentOf(db, s.id), f: studentFin(db, s.id) })).filter(({ s, e, f }) => {
     const t = q.trim().toLowerCase();
-    if (t && !(s.name + s.id + s.mobile + s.email + (e?.deskId ?? '')).toLowerCase().includes(t)) return false;
-    if (cat !== 'all' && e?.category !== cat) return false;
-    if (status === 'active' && !s.active) return false;
+    if (t && !(s.name + s.id + s.mobile + s.email + (e?.deskId ?? '') + (e && !e.deskId ? ' no desk waiting' : '')).toLowerCase().includes(t)) return false;
+    if (cat !== 'all' && (!e?.deskId || e.category !== cat)) return false;
+    if (status === 'active' && !(s.active && e?.deskId)) return false;
     if (status === 'inactive' && s.active) return false;
-    if (status === 'nodesk' && (e || !s.active)) return false;
+    if (status === 'nodesk' && (e?.deskId || !s.active)) return false;
     if (status === 'imported' && !(s.imported && !e && s.active)) return false;
     if (status === 'cancelled' && s.active) return false;
     if (pay !== 'all' && f.status !== pay) return false;
@@ -46,11 +46,11 @@ export default function StudentsPage() {
                 <tr key={s.id} className="tr cursor-pointer" onClick={() => nav(`/admin/students/${s.id}`)}>
                   <td className="td"><div className="flex items-center gap-3"><Avatar name={s.name} photo={s.photo} size={34} /><Link to={`/admin/students/${s.id}`} className="font-medium hover:text-brand" onClick={ev => ev.stopPropagation()}>{s.name}</Link></div></td>
                   <td className="td text-mute">{s.id}</td><td className="td">{s.mobile}</td><td className="td text-mute max-w-44 truncate">{s.email || '—'}</td>
-                  <td className="td">{e ? CATEGORY_LABEL[e.category] : '—'}</td><td className="td font-semibold">{e?.deskId ?? '—'}</td>
+                  <td className="td">{e ? enrCategory(e) : '—'}</td><td className="td font-semibold">{e ? e.deskId || 'No desk' : '—'}</td>
                   <td className="td">{fmtDate(e?.startDate ?? s.createdAt)}</td>
                   <td className="td">{e ? db.settings.plans.find(p => p.id === e.planId)?.name : '—'}</td>
                   <td className="td">{inr(f.total)}</td><td className="td text-ok">{inr(f.paid)}</td><td className={`td ${f.pending ? 'text-bad font-semibold' : 'text-mute'}`}>{inr(f.pending)}</td>
-                  <td className="td"><Badge tone={s.active ? (e ? 'green' : 'orange') : 'red'}>{s.active ? (e ? 'Active' : 'Waiting') : 'Cancelled'}</Badge></td>
+                  <td className="td"><Badge tone={s.active ? (e?.deskId ? 'green' : 'orange') : 'red'}>{s.active ? (e?.deskId ? 'Active' : 'No desk') : 'Cancelled'}</Badge></td>
                 </tr>
               ))}
             </tbody>
