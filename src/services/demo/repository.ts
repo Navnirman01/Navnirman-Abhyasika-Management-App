@@ -153,15 +153,15 @@ export function setMaintenance(db: DB, by: string, deskId: string, on: boolean):
 export function reserveDesk(db: DB, by: string, p: { deskId: string; name: string; mobile: string; until: string; note: string }): Result<Reservation> {
   if (p.name.trim().length < 3) fail('Enter the name of the person reserving.');
   if (!isMobile(p.mobile)) fail('Enter a valid 10-digit mobile number.');
-  if (p.until < todayStr()) fail('Hold-until date cannot be in the past.');
-  const info = deskInfoMap(db).get(p.deskId) ?? fail('Desk not found.');
-  if (info.status !== 'available') fail(`Desk ${p.deskId} is not available for reservation.`);
+  if (p.until < todayStr()) fail(p.deskId ? 'Hold-until date cannot be in the past.' : 'Expected admission date cannot be in the past.');
+  if (p.deskId) { const info = deskInfoMap(db).get(p.deskId) ?? fail('Desk not found.'); if (info.status !== 'available') fail(`Desk ${p.deskId} is not available for reservation.`); }
+  else if (db.reservations.some(x => x.status === 'active' && !x.deskId && x.mobile === p.mobile)) fail('An enquiry with this mobile number is already saved.');
   const r: Reservation = { ...p, name: p.name.trim(), id: nextSeq(db.reservations.map(x => x.id), `RSV${year()}`, 3), status: 'active', createdBy: by, createdAt: new Date().toISOString() };
-  return { db: addLog({ ...db, reservations: [r, ...db.reservations] }, by, 'Desk Reserved', `${p.deskId} reserved for ${r.name}`), result: r };
+  return { db: addLog({ ...db, reservations: [r, ...db.reservations] }, by, p.deskId ? 'Desk Reserved' : 'Enquiry Saved', p.deskId ? `${p.deskId} reserved for ${r.name}` : `Enquiry saved for ${r.name} (future admission)`), result: r };
 }
 export function cancelReservation(db: DB, by: string, id: string): Result<void> {
   const r = db.reservations.find(x => x.id === id) ?? fail('Reservation not found.');
-  return { db: addLog({ ...db, reservations: db.reservations.map(x => (x.id === id ? { ...x, status: 'cancelled' } : x)) }, by, 'Reservation Cancelled', `Cancelled reservation of ${r.deskId} (${r.name})`), result: undefined };
+  return { db: addLog({ ...db, reservations: db.reservations.map(x => (x.id === id ? { ...x, status: 'cancelled' } : x)) }, by, r.deskId ? 'Reservation Cancelled' : 'Enquiry Removed', r.deskId ? `Cancelled reservation of ${r.deskId} (${r.name})` : `Removed enquiry of ${r.name}`), result: undefined };
 }
 
 export interface PaymentInput { studentId: string; enrollmentId: string; amount: number; date: string; method: PayMethod; ref: string; feeMonth: string; notes: string; period?: string; kind?: Payment['kind']; }

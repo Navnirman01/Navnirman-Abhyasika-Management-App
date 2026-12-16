@@ -14,7 +14,7 @@ export const NAV = [
   { group: 'Library', to: '/admin/desks', label: 'Desk Management', icon: Armchair },
   { group: 'Library', to: '/admin/students', label: 'Students', icon: Users },
   { group: 'Library', to: '/admin/enrollments', label: 'Enrollments', icon: ClipboardList },
-  { group: 'Library', to: '/admin/bookings', label: 'Bookings', icon: BookmarkCheck },
+  { group: 'Library', to: '/admin/bookings', label: 'Enquiries', icon: BookmarkCheck },
   { group: 'Accounts', to: '/admin/payments', label: 'Payments', icon: Wallet },
   { group: 'Accounts', to: '/admin/receipts', label: 'Receipts', icon: Receipt },
   { group: 'Tools', to: '/admin/id-cards', label: 'ID Card Generator', icon: IdCard },
@@ -148,7 +148,7 @@ function Notifications() {
       if (d < 0) { const late = lateDays(addDays(e.validTill, 1), t); out.push({ id: e.id, text: `${s?.name}'s renewal is overdue (${e.deskId || 'No desk'})${late > 0 ? ' — ' + late + ' day' + (late === 1 ? '' : 's') + ' late, add late penalty' : ''}`, to: `/admin/payments?student=${e.studentId}`, tone: 'red' }); }
       else if (d <= 7) out.push({ id: e.id, text: `Renewal due: ${s?.name} — valid till ${fmtDate(e.validTill)} (${e.deskId || 'No desk'}). Renew from ${fmtDate(addDays(e.validTill, 1))}`, to: `/admin/payments?student=${e.studentId}`, tone: 'orange' });
     });
-    db.reservations.filter(r => r.status === 'active' && daysBetween(t, r.until) <= 2 && r.until >= t).forEach(r => out.push({ id: r.id, text: `Reservation of ${r.deskId} (${r.name}) ends ${fmtDate(r.until)}`, to: '/admin/bookings', tone: 'blue' }));
+    db.reservations.filter(r => r.status === 'active' && daysBetween(t, r.until) <= 2 && r.until >= t).forEach(r => out.push({ id: r.id, text: r.deskId ? `Reservation of ${r.deskId} (${r.name}) ends ${fmtDate(r.until)}` : `${r.name} is expected for admission on ${fmtDate(r.until)}`, to: '/admin/bookings', tone: 'blue' }));
     return out;
   }, [db]);
   const nav = useNavigate();

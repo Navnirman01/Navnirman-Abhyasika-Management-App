@@ -75,7 +75,7 @@ export const reservationFrom = (r: Row): Reservation => ({
   status: r.status as Reservation['status'], createdBy: s(r.created_by), createdAt: iso(r.created_at),
 });
 export const reservationTo = (x: Reservation): Row => ({
-  id: x.id, desk_id: x.deskId, name: x.name, mobile: x.mobile, until_date: x.until, note: x.note ?? '', status: x.status, created_by: x.createdBy, created_at: x.createdAt,
+  id: x.id, desk_id: x.deskId || null, name: x.name, mobile: x.mobile, until_date: x.until, note: x.note ?? '', status: x.status, created_by: x.createdBy, created_at: x.createdAt,
 });
 
 // ---- expenses ----
