@@ -692,3 +692,22 @@ create policy photos_link_insert on storage.objects for insert to anon, authenti
 --  "Auto Confirm User"). The first user becomes Super Admin automatically.
 --  Also turn OFF  Authentication → Sign In / Providers → "Allow new users to sign up".
 -- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- 10. SOFT DELETE (students / enrollments) — payments and receipts are always kept
+-- ---------------------------------------------------------------------
+alter table public.students    add column if not exists deleted boolean not null default false;
+alter table public.enrollments add column if not exists deleted boolean not null default false;
+
+-- only the Super Admin may delete (enforced in the database too, not just in the app)
+create or replace function public.guard_soft_delete() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.deleted is true and old.deleted is not true and not public.is_admin() then
+    raise exception 'Only the Super Admin can delete records.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_guard_soft_delete on public.students;
+create trigger trg_guard_soft_delete before update on public.students for each row execute function public.guard_soft_delete();
+drop trigger if exists trg_guard_soft_delete on public.enrollments;
+create trigger trg_guard_soft_delete before update on public.enrollments for each row execute function public.guard_soft_delete();

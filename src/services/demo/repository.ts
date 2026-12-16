@@ -67,6 +67,24 @@ export function removeStudentPhoto(db: DB, by: string, id: string): Result<void>
   if (!st.photo) fail('This student has no photo.');
   return { db: addLog({ ...db, students: db.students.map(x => (x.id === id ? { ...x, photo: '' } : x)) }, by, 'Photo Deleted', `Deleted the photo of ${st.name}`, id), result: undefined };
 }
+function needAdmin(db: DB, by: string) { if (db.staff.find(x => x.id === by)?.role !== 'Super Admin') fail('Only the Super Admin can delete records.'); }
+/** Delete a student for good (hidden everywhere). Their desk is freed; payments, receipts and reports keep the money history. */
+export function deleteStudent(db: DB, by: string, id: string): Result<true> {
+  needAdmin(db, by);
+  const st = db.students.find(x => x.id === id) ?? fail('Student not found.');
+  const at = todayStr();
+  const next: DB = { ...db, students: db.students.map(x => (x.id === id ? { ...x, active: false, deleted: true } : x)),
+    enrollments: db.enrollments.map(e => (e.studentId === id ? { ...e, active: false, deleted: true, endedAt: e.endedAt ?? at, releaseReason: e.releaseReason ?? 'Student deleted' } : e)) };
+  return { db: addLog(next, by, 'Student Deleted', `Deleted student ${st.name} (${st.id}). Fee records and receipts are kept.`, id), result: true };
+}
+/** Delete one enrollment (e.g. made by mistake): hidden from lists, desk freed, its payments / receipts are kept. */
+export function deleteEnrollment(db: DB, by: string, enrId: string): Result<void> {
+  needAdmin(db, by);
+  const e = db.enrollments.find(x => x.id === enrId) ?? fail('Enrollment not found.');
+  const st = db.students.find(s => s.id === e.studentId);
+  const next: DB = { ...db, enrollments: db.enrollments.map(x => (x.id === enrId ? { ...x, active: false, deleted: true, endedAt: x.endedAt ?? todayStr(), releaseReason: x.releaseReason ?? 'Enrollment deleted' } : x)) };
+  return { db: addLog(next, by, 'Enrollment Deleted', `Deleted enrollment ${e.id}${e.deskId ? ` (desk ${e.deskId})` : ''} of ${st?.name ?? e.studentId}. Fee records and receipts are kept.`, e.studentId), result: undefined };
+}
 export function setStudentActive(db: DB, by: string, id: string, active: boolean, refundDeposit?: boolean): Result<true> {
   const st = db.students.find(x => x.id === id) ?? fail('Student not found.');
   let next: DB = { ...db, students: db.students.map(x => (x.id === id ? { ...x, active, ...(active ? { cancelledOn: undefined, refund: undefined } : { cancelledOn: todayStr(), ...(refundDeposit === undefined ? {} : { refund: refundDeposit ? String((lastDeposit(db, id)) / 100) : 'Forfeited' }) }) } : x)) };

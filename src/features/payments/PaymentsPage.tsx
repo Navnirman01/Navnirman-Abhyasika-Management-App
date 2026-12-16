@@ -86,8 +86,8 @@ export default function PaymentsPage() {
   const [q, setQ] = useState(''); const [sid, setSid] = useState(sp.get('student') ?? '');
   const [mode, setMode] = useState<'collect' | 'renew' | null>(null); const [receipt, setReceipt] = useState<string | null>(null);
 
-  const enOf = (s: string) => { const l = db.enrollments.filter(e => e.studentId === s).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); return l.find(e => e.active) ?? l[0]; };
-  const hits = useMemo(() => { const t = q.trim().toLowerCase(); return t ? db.students.filter(s => (s.name + s.id + s.mobile).toLowerCase().includes(t)).slice(0, 8) : []; }, [db.students, q]);
+  const enOf = (s: string) => { const l = db.enrollments.filter(e => e.studentId === s && !e.deleted).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); return l.find(e => e.active) ?? l[0]; };
+  const hits = useMemo(() => { const t = q.trim().toLowerCase(); return t ? db.students.filter(s => !s.deleted && (s.name + s.id + s.mobile).toLowerCase().includes(t)).slice(0, 8) : []; }, [db.students, q]);
   const due = useMemo(() => db.enrollments.filter(e => e.active).map(e => ({ e, fin: enrollmentFin(db, e.id), v: validity(e) })).filter(x => x.fin.pending > 0 || x.v.d <= 7).sort((a, b) => a.v.d - b.v.d).slice(0, 10), [db]);
   const st = studentById(db, sid); const en = st ? enOf(st.id) : undefined; const fin = en ? enrollmentFin(db, en.id) : null; const v = en ? validity(en) : null;
   const m = mode ?? (fin && fin.pending > 0 ? 'collect' : 'renew');

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Gavel, Pencil, Phone, UserCheck, UserX, Wallet } from 'lucide-react';
+import { ArrowLeft, Gavel, Pencil, Phone, Trash2, UserCheck, UserX, Wallet } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext';
-import { Avatar, Badge, Button, Card, EmptyState, StatCard, Tabs, TableCard } from '../../components/ui';
+import { Avatar, Badge, Button, Card, ConfirmDialog, EmptyState, StatCard, Tabs, TableCard } from '../../components/ui';
 import { depositPolicy } from '../../utils/fees';
 import { activeEnrollmentOf, admissionDate, creditName, enrollmentFin, staffName, studentFin } from '../../services/demo/selectors';
 import { CATEGORY_LABEL, fmtDate, inr, SLOT_NAME, todayStr, monthKey, monthLabel, enrCategory } from '../../utils/format';
@@ -22,13 +22,13 @@ const TABS: { id: Tab; label: string }[] = [
 const D = ({ k, v }: { k: string; v?: string }) => <div><div className="text-xs text-mute">{k}</div><div className="text-sm font-medium break-words">{v || '—'}</div></div>;
 
 export default function StudentProfilePage() {
-  const { id } = useParams(); const { db, act } = useApp(); const nav = useNavigate();
+  const { id } = useParams(); const { db, act, staff } = useApp(); const nav = useNavigate(); const [delAsk, setDelAsk] = useState(false);
   const [sp, setSp] = useSearchParams(); const tab = (sp.get('tab') as Tab) || 'personal';
   const [edit, setEdit] = useState(false); const [confirm, setConfirm] = useState(false); const [rcpt, setRcpt] = useState<string | null>(null); const [form, setForm] = useState<string | null>(null); const [release, setRelease] = useState(false); const [penalty, setPenalty] = useState(false);
   const s = db.students.find(x => x.id === id);
   if (!s) return <Card><EmptyState title="Student not found" action={<Link to="/admin/students"><Button>Back to students</Button></Link>} /></Card>;
   const en = activeEnrollmentOf(db, s.id); const fin = studentFin(db, s.id);
-  const enrs = db.enrollments.filter(e => e.studentId === s.id);
+  const enrs = db.enrollments.filter(e => e.studentId === s.id && !e.deleted);
   /** Admission date (DOA) = start of the current admission; the deposit refund rule counts 3 months from it. */
   const doa = admissionDate(db, s.id); const dep = enrs.length ? ([...enrs].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0].deposit ?? 0) : 0;
   const pol = doa ? depositPolicy(doa, todayStr()) : null;
@@ -47,14 +47,15 @@ export default function StudentProfilePage() {
             {!s.active && <div className="text-xs mt-1 text-bad font-medium">Admission cancelled{s.cancelledOn ? <> on {fmtDate(s.cancelledOn)}</> : <> (date not recorded)</>}{s.refund ? <> · Refund: {/^\d+$/.test(s.refund) ? `₹${s.refund}` : s.refund}</> : null}</div>}
             {s.remark && <div className="text-xs mt-1 text-mute">{s.remark}</div>}
           </div>
-          <div className="flex flex-wrap gap-2">
+          {s.deleted ? <div className="rounded-xl bg-bad/10 border border-bad/30 text-sm text-bad font-medium px-3 py-2">Deleted student — only the fee records are kept.</div> : <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={<Pencil size={15} />} onClick={() => setEdit(true)}>Edit</Button>
             <Button variant="secondary" icon={<Wallet size={15} />} onClick={() => nav(`/admin/payments?student=${s.id}`)}>Collect / Renew</Button>
             {en && <Button variant="secondary" icon={<Gavel size={15} />} onClick={() => setPenalty(true)}>Add penalty</Button>}
             {en?.deskId && <Button variant="secondary" icon={<UserX size={15} />} onClick={() => setRelease(true)}>Release desk</Button>}
             {!en && s.active && <Button icon={<UserCheck size={15} />} onClick={() => nav(`/admin/enrollments/new?student=${s.id}`)}>Enroll</Button>}
             <Button variant={s.active ? 'danger' : 'success'} icon={s.active ? <UserX size={15} /> : <UserCheck size={15} />} onClick={() => (s.active ? setConfirm(true) : act((d, by) => repo.setStudentActive(d, by, s.id, true), 'Student activated.'))}>{s.active ? 'Deactivate' : 'Activate'}</Button>
-          </div>
+            {staff?.role === 'Super Admin' && <Button variant="danger" icon={<Trash2 size={15} />} onClick={() => setDelAsk(true)}>Delete</Button>}
+          </div>}
         </div>
         {dep > 0 && doa && pol && (
           <div className={`mt-4 rounded-xl border p-3 text-sm flex flex-wrap items-center gap-x-4 gap-y-1 ${!s.active ? 'border-line bg-bg' : pol.eligible ? 'border-ok/30 bg-ok/5' : 'border-warn/30 bg-warn/5'}`}>
@@ -104,6 +105,8 @@ export default function StudentProfilePage() {
         {tab === 'idcard' && <Card className="p-5"><IdCardView student={s} /></Card>}
       </div>
       {edit && <StudentFormModal student={s} onClose={() => setEdit(false)} />}
+      {delAsk && <ConfirmDialog title="Delete this student?" confirmLabel="Yes, delete student" danger onClose={() => setDelAsk(false)} onConfirm={() => { if (act((d, by) => repo.deleteStudent(d, by, s.id), 'Student deleted. Fee records are kept.') !== undefined) nav('/admin/students'); }}
+        message={<>Delete <b>{s.name}</b> ({s.id})? The student and all their enrollments disappear from the lists and the desk is freed. <b>Every payment and receipt is kept</b> in Payments, Receipts and Reports. This cannot be undone from the app.</>} />}
       {confirm && <DeactivateModal student={s} en={en} onClose={() => setConfirm(false)} />}
       {penalty && en && <PenaltyModal student={s} en={en} onClose={() => setPenalty(false)} />}
       {release && en && <ReleaseModal en={en} onClose={() => setRelease(false)} />}

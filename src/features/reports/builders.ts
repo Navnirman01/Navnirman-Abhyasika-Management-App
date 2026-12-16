@@ -29,14 +29,14 @@ export function buildReport(id: ReportId, db: DB, f: Filters, deskMap: Map<strin
   const catOfEn = (eid: string) => db.enrollments.find(e => e.id === eid)?.category;
   switch (id) {
     case 'student': {
-      const rows = db.students.filter(s => (!f.student || s.id === f.student) && (!f.staff || s.createdBy === f.staff)).map(s => ({ s, e: activeEnrollmentOf(db, s.id), fin: studentFin(db, s.id) }))
+      const rows = db.students.filter(s => !s.deleted && (!f.student || s.id === f.student) && (!f.staff || s.createdBy === f.staff)).map(s => ({ s, e: activeEnrollmentOf(db, s.id), fin: studentFin(db, s.id) }))
         .filter(x => (!f.category || x.e?.category === f.category) && (!f.status || x.fin.status === f.status));
       return { headers: ['Student ID', 'Name', 'Mobile', 'Category', 'Desk', 'Plan', 'Total (₹)', 'Paid (₹)', 'Pending (₹)', 'Payment status', 'Active'],
         rows: rows.map(({ s, e, fin }) => [s.id, s.name, s.mobile, e ? enrCategory(e) : '—', (e ? e.deskId || 'No desk' : '—'), e ? db.settings.plans.find(p => p.id === e.planId)?.name ?? '' : '—', R(fin.total), R(fin.paid), R(fin.pending), fin.status, s.active ? 'Yes' : 'No']),
         summary: `${rows.length} students · pending ${money(R(sum(rows.map(r => r.fin.pending))))}` };
     }
     case 'admission': {
-      const rows = db.enrollments.filter(e => inDate(e.startDate) && (!f.student || e.studentId === f.student) && (!f.category || e.category === f.category) && (!f.staff || e.createdBy === f.staff));
+      const rows = db.enrollments.filter(e => !e.deleted && inDate(e.startDate) && (!f.student || e.studentId === f.student) && (!f.category || e.category === f.category) && (!f.staff || e.createdBy === f.staff));
       return { headers: ['Enrollment', 'Student ID', 'Student', 'Desk', 'Category', 'Slot', 'Start date', 'Fees (₹)', 'Admission created by', 'Desk assigned by'],
         rows: rows.map(e => [e.id, e.studentId, studentById(db, e.studentId)?.name ?? '', (e.deskId || 'No desk'), enrCategory(e), SLOT_NAME[e.slot], fmtDate(e.startDate), R(e.totalFees), staffName(db, e.createdBy), staffName(db, e.deskAssignedBy)]),
         summary: `${rows.length} admissions · fees booked ${money(R(sum(rows.map(e => e.totalFees))))}` };
@@ -48,7 +48,7 @@ export function buildReport(id: ReportId, db: DB, f: Filters, deskMap: Map<strin
         summary: `${rows.length} payments · collected ${money(R(sum(rows.map(p => p.amount))))}` };
     }
     case 'renewals': {
-      const rows = db.enrollments.flatMap(e => (e.renewals ?? []).map(r => ({ e, r }))).filter(({ e, r }) => inDate(r.date) && (!f.student || e.studentId === f.student) && (!f.category || e.category === f.category) && (!f.staff || r.by === f.staff));
+      const rows = db.enrollments.filter(e => !e.deleted).flatMap(e => (e.renewals ?? []).map(r => ({ e, r }))).filter(({ e, r }) => inDate(r.date) && (!f.student || e.studentId === f.student) && (!f.category || e.category === f.category) && (!f.staff || r.by === f.staff));
       return { headers: ['Renewed on', 'Student ID', 'Student', 'Desk', 'Period', 'Fee (₹)', 'Renewed by'],
         rows: rows.map(({ e, r }) => [fmtDate(r.date), e.studentId, studentById(db, e.studentId)?.name ?? '', e.deskId || 'No desk', `${fmtDate(r.from)} – ${fmtDate(r.to)}`, R(r.fees), staffName(db, r.by)]),
         summary: `${rows.length} renewals · fees ${money(R(sum(rows.map(x => x.r.fees))))}` };
@@ -69,7 +69,7 @@ export function buildReport(id: ReportId, db: DB, f: Filters, deskMap: Map<strin
     }
     case 'staffAdm': {
       const rows = db.staff.map(s => {
-        const en = db.enrollments.filter(e => e.createdBy === s.id && inDate(e.startDate) && (!f.category || e.category === f.category));
+        const en = db.enrollments.filter(e => !e.deleted && e.createdBy === s.id && inDate(e.startDate) && (!f.category || e.category === f.category));
         return [s.name, s.role, db.students.filter(x => x.createdBy === s.id && inDate(x.createdAt)).length, en.length, db.enrollments.filter(e => e.deskAssignedBy === s.id && inDate(e.startDate) && (!f.category || e.category === f.category)).length, R(sum(en.map(e => e.totalFees)))];
       });
       return { headers: ['Staff', 'Role', 'Students registered', 'Admissions created', 'Desks assigned', 'Fees booked (₹)'], rows, summary: `${sum(rows.map(r => r[3] as number))} admissions in total (creator only — payment collection is reported separately)` };

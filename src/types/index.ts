@@ -17,6 +17,8 @@ export interface Student {
   cancelledOn?: string; refund?: string;
   /** Free-text remark, e.g. "Night student · seat W3" */
   remark?: string;
+  /** Deleted by the Super Admin: hidden everywhere, but its payments / receipts are kept. */
+  deleted?: boolean;
 }
 export interface Renewal { id: string; date: string; planId: string; from: string; to: string; fees: number; by: string; }
 export interface Enrollment {
@@ -27,6 +29,8 @@ export interface Enrollment {
   imported?: boolean;
   /** Registration fee and deposit taken at admission, in paise. They are part of totalFees for new admissions; for imported records they were paid before the app was used. */
   regFee?: number; deposit?: number;
+  /** Deleted by the Super Admin: hidden from lists; its payments / receipts are kept. */
+  deleted?: boolean;
 }
 export interface Payment {
   id: string; receiptNo: string; studentId: string; enrollmentId: string; amount: number; date: string;

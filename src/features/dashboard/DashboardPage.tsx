@@ -22,17 +22,17 @@ export default function DashboardPage() {
   const [cat, setCat] = useState<'all' | Category>(branch.layout === 'plan107' ? 'general' : 'all'); const [open, setOpen] = useState<string | null>(null);
   const all = countDesks([...deskMap.values()]);
   const collected = db.payments.reduce((a, p) => a + p.amount, 0);
-  const pending = db.enrollments.reduce((a, e) => a + enrollmentFin(db, e.id).pending, 0);
+  const pending = db.enrollments.filter(e => !e.deleted).reduce((a, e) => a + enrollmentFin(db, e.id).pending, 0);
   const today = todayStr();
-  const todays = db.enrollments.filter(e => e.createdAt.slice(0, 10) === today).length;
+  const todays = db.enrollments.filter(e => !e.deleted && e.createdAt.slice(0, 10) === today).length;
   const months = lastMonths(6);
   const monthly = months.map(m => ({ m: monthLabel(m), v: db.payments.filter(p => monthKey(p.date) === m).reduce((a, p) => a + p.amount, 0) / 100 }));
-  const adm = months.map(m => ({ m: monthLabel(m), v: db.enrollments.filter(e => monthKey(e.startDate) === m).length }));
+  const adm = months.map(m => ({ m: monthLabel(m), v: db.enrollments.filter(e => !e.deleted && monthKey(e.startDate) === m).length }));
   const occ = CATEGORIES.map(c => { const k = countDesks(categoryInfos(deskMap, c)); return { c: CATEGORY_LABEL[c], Occupied: k.occupied, Available: k.available, Reserved: k.reserved, Maintenance: k.maintenance }; });
   const pay = useMemo(() => { const m = { Paid: 0, 'Partially Paid': 0, Pending: 0 }; db.enrollments.filter(e => e.active).forEach(e => { m[enrollmentFin(db, e.id).status]++; }); return Object.entries(m).map(([name, value]) => ({ name, value })); }, [db]);
   const plan = branch.layout === 'plan107' && cat !== 'all';
   const students = useMemo(() => new Map(db.students.map(s => [s.id, s])), [db.students]);
-  const recentAdm = [...db.enrollments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
+  const recentAdm = db.enrollments.filter(e => !e.deleted).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
   const recentPay = [...db.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
   const list = [...deskMap.values()].filter(i => cat === 'all' || i.desk.category === cat).sort((a, b) => CATEGORIES.indexOf(a.desk.category) - CATEGORIES.indexOf(b.desk.category) || a.desk.number - b.desk.number);
   const QA = [
@@ -64,7 +64,7 @@ export default function DashboardPage() {
         <StatCard label="Available Desks" value={all.available} icon={<Armchair size={20} />} tone="blue" />
         <StatCard label="Reserved Desks" value={all.reserved} icon={<BookmarkCheck size={20} />} tone="orange" />
         <StatCard label="Active Students" value={db.students.filter(s => s.active).length} icon={<Users size={20} />} tone="blue" />
-        <StatCard label="Total Admissions" value={db.enrollments.length} icon={<ClipboardList size={20} />} tone="navy" />
+        <StatCard label="Total Admissions" value={db.enrollments.filter(e => !e.deleted).length} icon={<ClipboardList size={20} />} tone="navy" />
         <StatCard label="Fees Collected" value={inr(collected)} icon={<IndianRupee size={20} />} tone="green" />
         <StatCard label="Pending Fees" value={inr(pending)} icon={<Clock size={20} />} tone="red" />
         <StatCard label="Today's Admissions" value={todays} icon={<CalendarPlus size={20} />} tone="orange" />

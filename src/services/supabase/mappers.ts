@@ -32,13 +32,14 @@ export const studentFrom = (r: Row): Student => ({
   id: s(r.id), name: s(r.name), father: s(r.father), mother: s(r.mother), mobile: s(r.mobile), altMobile: s(r.alt_mobile),
   email: s(r.email), address: s(r.address), dob: s(r.dob), photo: photoFrom(s(r.photo)), gender: (r.gender === 'F' ? 'F' : 'M'),
   education: s(r.education), aadhaar: s(r.aadhaar), active: r.active !== false, createdBy: s(r.created_by), createdAt: iso(r.created_at), imported: r.imported === true,
-  cancelledOn: r.cancelled_on ? s(r.cancelled_on) : undefined, refund: r.refund ? s(r.refund) : undefined, remark: r.remark ? s(r.remark) : undefined,
+  cancelledOn: r.cancelled_on ? s(r.cancelled_on) : undefined, refund: r.refund ? s(r.refund) : undefined, remark: r.remark ? s(r.remark) : undefined, deleted: r.deleted === true,
 });
 export const studentTo = (x: Student): Row => ({
   id: x.id, name: x.name, father: x.father, mother: x.mother, mobile: x.mobile, alt_mobile: x.altMobile, email: x.email, address: x.address,
   dob: x.dob || null, photo: photoTo(x.photo), gender: x.gender, education: x.education ?? '', aadhaar: x.aadhaar ?? '', active: x.active,
   created_by: x.createdBy, created_at: x.createdAt, imported: !!x.imported,
   cancelled_on: x.cancelledOn || null, refund: x.refund ?? '', remark: x.remark ?? '',
+  ...(x.deleted ? { deleted: true } : {}), // only sent once something is deleted, so the app keeps working before database/soft-delete.sql is run
 });
 
 // ---- enrollments (+ renewals) ----
@@ -47,12 +48,13 @@ export const enrollmentFrom = (r: Row, renewals: Renewal[]): Enrollment => ({
   planId: s(r.plan_id), totalFees: n(r.total_fees), startDate: s(r.start_date), validTill: s(r.valid_till), active: r.active === true,
   endedAt: r.ended_at ? s(r.ended_at) : undefined, releaseReason: r.release_reason ? s(r.release_reason) : undefined,
   releasedBy: r.released_by ? s(r.released_by) : undefined, renewals: renewals.length ? renewals : undefined,
-  notes: s(r.notes), createdBy: s(r.created_by), createdAt: iso(r.created_at), deskAssignedBy: s(r.desk_assigned_by), imported: r.imported === true, regFee: n(r.reg_fee), deposit: n(r.deposit),
+  notes: s(r.notes), createdBy: s(r.created_by), createdAt: iso(r.created_at), deskAssignedBy: s(r.desk_assigned_by), imported: r.imported === true, regFee: n(r.reg_fee), deposit: n(r.deposit), deleted: r.deleted === true,
 });
 export const enrollmentTo = (x: Enrollment): Row => ({
   id: x.id, student_id: x.studentId, desk_id: x.deskId || null, category: x.category, slot: x.slot, plan_id: x.planId, total_fees: x.totalFees,
   start_date: x.startDate, valid_till: x.validTill, active: x.active, ended_at: x.endedAt ?? null, release_reason: x.releaseReason ?? null,
   released_by: x.releasedBy ?? null, notes: x.notes ?? '', created_by: x.createdBy, created_at: x.createdAt, desk_assigned_by: x.deskAssignedBy, imported: !!x.imported, reg_fee: x.regFee ?? 0, deposit: x.deposit ?? 0,
+  ...(x.deleted ? { deleted: true } : {}),
 });
 export const renewalFrom = (r: Row): Renewal => ({ id: s(r.id), date: s(r.renewed_on), planId: s(r.plan_id), from: s(r.from_date), to: s(r.to_date), fees: n(r.fees), by: s(r.by_staff) });
 export const renewalTo = (x: Renewal, enrollmentId: string): Row => ({ id: x.id, enrollment_id: enrollmentId, renewed_on: x.date, plan_id: x.planId, from_date: x.from, to_date: x.to, fees: x.fees, by_staff: x.by });

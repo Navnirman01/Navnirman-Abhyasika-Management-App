@@ -117,7 +117,7 @@ function GlobalSearch() {
   const res = useMemo(() => {
     const t = q.trim().toLowerCase(); if (t.length < 2) return { st: [], dk: [] };
     return {
-      st: db.students.filter(s => s.name.toLowerCase().includes(t) || s.id.toLowerCase().includes(t) || s.mobile.includes(t)).slice(0, 5),
+      st: db.students.filter(s => !s.deleted && s.name.toLowerCase().includes(t) || s.id.toLowerCase().includes(t) || s.mobile.includes(t)).slice(0, 5),
       dk: [...deskMap.values()].filter(d => d.desk.id.toLowerCase().includes(t)).slice(0, 4),
     };
   }, [q, db.students, deskMap]);

@@ -14,7 +14,7 @@ export default function StudentsPage() {
   const [q, setQ] = useState(''); const [cat, setCat] = useState('all'); const [status, setStatus] = useState('all'); const [pay, setPay] = useState('all');
   const [imp, setImp] = useState(false);
   const [page, setPage] = useState(1); const [add, setAdd] = useState(sp.get("add") === "1");
-  const rows = useMemo(() => db.students.map(s => ({ s, e: activeEnrollmentOf(db, s.id), f: studentFin(db, s.id) })).filter(({ s, e, f }) => {
+  const rows = useMemo(() => db.students.filter(s => !s.deleted).map(s => ({ s, e: activeEnrollmentOf(db, s.id), f: studentFin(db, s.id) })).filter(({ s, e, f }) => {
     const t = q.trim().toLowerCase();
     if (t && !(s.name + s.id + s.mobile + s.email + (e?.deskId ?? '') + (e && !e.deskId ? ' no desk waiting' : '')).toLowerCase().includes(t)) return false;
     if (cat !== 'all' && (!e?.deskId || e.category !== cat)) return false;
@@ -30,7 +30,7 @@ export default function StudentsPage() {
   const reset = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(1); };
   return (
     <div>
-      <PageHeader title="Students" subtitle={`${db.students.filter(s => s.active).length} active of ${db.students.length} registered students`} actions={<div className="flex gap-2"><Button variant="secondary" icon={<FileSpreadsheet size={16} />} onClick={() => setImp(true)}>Import Excel</Button><Button icon={<Plus size={16} />} onClick={() => setAdd(true)}>Add Student</Button></div>} />
+      <PageHeader title="Students" subtitle={`${db.students.filter(s => s.active).length} active of ${db.students.filter(s => !s.deleted).length} registered students`} actions={<div className="flex gap-2"><Button variant="secondary" icon={<FileSpreadsheet size={16} />} onClick={() => setImp(true)}>Import Excel</Button><Button icon={<Plus size={16} />} onClick={() => setAdd(true)}>Add Student</Button></div>} />
       <Card className="p-3 mb-4 grid grid-cols-2 lg:grid-cols-5 gap-2">
         <div className="relative col-span-2"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" /><Input className="pl-9" placeholder="Search name, ID, mobile, email, desk" value={q} onChange={e => reset(setQ)(e.target.value)} /></div>
         <Select value={cat} onChange={e => reset(setCat)(e.target.value)}><option value="all">All categories</option>{Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
