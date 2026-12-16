@@ -1,19 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { Logo } from '../components/Logo';
 import InstallPrompt from '../components/InstallPrompt';
 
+// After 3 wrong passwords this browser/phone cannot try again for 1 hour.
+const LOCK_KEY = 'na-login-lock', MAX_TRIES = 3, LOCK_MS = 60 * 60 * 1000;
+const readLock = (): { fails: number; until: number } => { try { const v = JSON.parse(localStorage.getItem(LOCK_KEY) || ''); return { fails: Number(v.fails) || 0, until: Number(v.until) || 0 }; } catch { return { fails: 0, until: 0 }; } };
+const writeLock = (v: { fails: number; until: number }) => { try { v.fails || v.until ? localStorage.setItem(LOCK_KEY, JSON.stringify(v)) : localStorage.removeItem(LOCK_KEY); } catch { /* ignore */ } };
+const fmt = (ms: number) => { const m = Math.ceil(ms / 60000); return m >= 60 ? '1 hour' : m + ' min'; };
+
 function CloudLogin() {
   const { signIn } = useApp();
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(i); }, []);
+  const lock = readLock(); const left = lock.until - now; const locked = left > 0;
+  useEffect(() => { if (lock.until && left <= 0) writeLock({ fails: 0, until: 0 }); }, [lock.until, left]);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('');
+    if (Date.now() < readLock().until) { setNow(Date.now()); return; }
     if (!email.trim() || !pw) { setErr('Enter your email and password.'); return; }
     setBusy(true); const m = await signIn(email, pw); setBusy(false);
-    if (m) setErr(m);
+    if (!m) { writeLock({ fails: 0, until: 0 }); return; }
+    if (/wrong email or password/i.test(m)) {
+      const fails = readLock().fails + 1;
+      if (fails >= MAX_TRIES) { writeLock({ fails, until: Date.now() + LOCK_MS }); setNow(Date.now()); return; }
+      writeLock({ fails, until: 0 }); setErr(m + ' ' + (MAX_TRIES - fails) + (MAX_TRIES - fails === 1 ? ' try left.' : ' tries left.'));
+    } else setErr(m);
   };
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
@@ -24,8 +40,9 @@ function CloudLogin() {
         <span className="group mt-1.5 flex items-stretch h-12 rounded-xl overflow-hidden border-2 border-[#8FA3C7] hover:border-[#6F87B5] dark:border-[#3d507a] bg-white dark:bg-bg shadow-[inset_0_1px_2px_rgba(20,40,75,.08)] transition focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/20"><span aria-hidden="true" className="w-11 shrink-0 inline-flex items-center justify-center bg-[#E6EDFA] dark:bg-[#1d2c4f] border-r-2 border-[#C9D5EC] dark:border-[#2a3b63] text-navy/70 dark:text-mute group-focus-within:bg-brand group-focus-within:border-brand group-focus-within:text-white transition-colors"><Lock size={17} /></span>
           <input className="min-w-0 flex-1 bg-transparent px-3.5 text-[15px] text-ink placeholder:text-mute/60 outline-none [&::-ms-reveal]:hidden [&::-ms-clear]:hidden" type={show ? 'text' : 'password'} autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} placeholder="••••••••" />
           <button type="button" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="w-11 shrink-0 inline-flex items-center justify-center text-mute hover:text-brand transition-colors">{show ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>
-      {err && <div role="alert" className="text-sm font-medium text-[#b93838] dark:text-[#f27a7a] bg-bad/10 border border-bad/30 rounded-xl px-3.5 py-2.5">{err}</div>}
-      <button disabled={busy} className="w-full h-12 rounded-xl bg-brand hover:bg-[#2c58b3] active:bg-navy-2 active:scale-[0.98] text-white text-sm font-semibold shadow-sm shadow-brand/25 transition inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60 disabled:pointer-events-none">{busy && <Loader2 size={16} className="animate-spin" />}{busy ? 'Signing in…' : 'Sign in'}</button>
+      {locked && <div role="alert" className="text-sm font-medium text-[#b93838] dark:text-[#f27a7a] bg-bad/10 border border-bad/30 rounded-xl px-3.5 py-2.5">Too many wrong attempts. Login is blocked on this device for {fmt(left)}. / चुकीचे प्रयत्न जास्त झाले. या डिव्हाइसवर login {fmt(left)} बंद आहे.</div>}
+      {!locked && err && <div role="alert" className="text-sm font-medium text-[#b93838] dark:text-[#f27a7a] bg-bad/10 border border-bad/30 rounded-xl px-3.5 py-2.5">{err}</div>}
+      <button disabled={busy || locked} className="w-full h-12 rounded-xl bg-brand hover:bg-[#2c58b3] active:bg-navy-2 active:scale-[0.98] text-white text-sm font-semibold shadow-sm shadow-brand/25 transition inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60 disabled:pointer-events-none">{busy && <Loader2 size={16} className="animate-spin" />}{busy ? 'Signing in…' : 'Sign in'}</button>
     </form>
   );
 }
