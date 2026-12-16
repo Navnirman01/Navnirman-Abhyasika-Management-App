@@ -6,9 +6,10 @@ import { receiptBreakdown, staffName } from '../../services/demo/selectors';
 import { CATEGORY_LABEL, fmtDate, inr, SLOT_LABEL, enrCategory } from '../../utils/format';
 import { receiptPdf, receiptText } from '../../utils/pdf';
 import { openWhatsApp } from '../../utils/whatsapp';
+import { createReceiptLink, receiptUrl } from '../../services/receiptLinks';
 
 export default function ReceiptView({ paymentId }: { paymentId: string }) {
-  const { db, toast, act } = useApp();
+  const { db, toast, act, branch } = useApp();
   if (!db.payments.some(p => p.id === paymentId)) return <div className="text-sm text-mute">Receipt not found.</div>;
   const r = receiptBreakdown(db, paymentId); const { payment: p, student: s, enrollment: e } = r; const inst = db.settings.institution;
   const by = staffName(db, p.collectedBy);
@@ -36,7 +37,7 @@ export default function ReceiptView({ paymentId }: { paymentId: string }) {
       <div className="flex flex-wrap justify-center gap-2 mt-5 no-print">
         <Button variant="secondary" icon={<Printer size={16} />} onClick={() => { window.print(); log('Receipt Printed'); }}>Print</Button>
         <Button icon={<Download size={16} />} onClick={async () => { try { await receiptPdf(r, inst, by); log('Receipt Downloaded'); } catch { toast('err', 'PDF generation failed.'); } }}>Download PDF</Button>
-        <Button variant="success" icon={<MessageCircle size={16} />} disabled={!s} onClick={() => { openWhatsApp(s!.mobile, receiptText(r, inst, by)); toast('info', `Opening WhatsApp chat with ${s!.name}… press Send there.`); }}>WhatsApp</Button>
+        <Button variant="success" icon={<MessageCircle size={16} />} disabled={!s} onClick={async () => { let link = ''; try { link = receiptUrl(await createReceiptLink(paymentId, branch)); } catch (e) { toast('err', (e as Error).message + ' Sending without the receipt link.'); } openWhatsApp(s!.mobile, receiptText(r, inst, by, link)); toast('info', `Opening WhatsApp chat with ${s!.name}… press Send there.`); }}>WhatsApp</Button>
       </div>
     </div>
   );

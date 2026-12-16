@@ -231,7 +231,7 @@ create index if not exists payments_date_idx       on public.payments (pay_date)
 
 create table if not exists public.reservations (
   id          text primary key,
-  desk_id     text references public.desks(id) on delete restrict references public.desks(id) on delete restrict,
+  desk_id     text references public.desks(id) on delete restrict,
   name        text not null,
   mobile      text not null default '',
   until_date  date not null,

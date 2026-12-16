@@ -14,7 +14,7 @@ export async function textImage(text: string, font: string, color: string, h: nu
 
 const rs = (p: number): string => "Rs. " + (p / 100).toLocaleString("en-IN");
 
-export function receiptText(r: ReturnType<typeof receiptBreakdown>, inst: Settings['institution'], collectedBy = ''): string {
+export function receiptText(r: ReturnType<typeof receiptBreakdown>, inst: Settings['institution'], collectedBy = '', link = ''): string {
   const { payment: p, student: s, enrollment: e } = r;
   const L: string[] = [
     `*${inst.name}* – Payment Receipt`,
@@ -26,6 +26,7 @@ export function receiptText(r: ReturnType<typeof receiptBreakdown>, inst: Settin
   if (e) L.push(`Valid till: ${fmtDate(e.validTill)}`);
   L.push(`Total fees: ${inr(r.total)}`, `Paid now: ${inr(p.amount)} on ${fmtDate(p.date)} via ${p.method}${p.ref ? ' (' + p.ref + ')' : ''}`, `Balance: ${inr(r.balance)}`);
   if (p.kind === 'admission' && e && !e.imported && (e.regFee || e.deposit)) L.push(`Admission: Registration fee ${inr(e.regFee ?? 0)} + Deposit ${inr(e.deposit ?? 0)} (deposit is returned only after 3 months).`);
+  if (link) L.push('', 'View / download your receipt:', link, '');
   L.push(`Collected by: ${collectedBy}`, 'Thank you!');
   return L.join('\n');
 }

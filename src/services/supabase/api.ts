@@ -211,3 +211,17 @@ export async function submitPhotoByLink(token: string, blob: Blob): Promise<void
   const { error } = await sb().rpc('submit_student_photo', { p_token: token, p_path: path });
   if (error) throw new Error(friendly(error));
 }
+
+// ---- Shareable receipt links (database/receipt-links.sql) ----
+const NEEDS_RECEIPT_SQL = ' (Run database/receipt-links.sql once in the Supabase SQL Editor.)';
+export async function createReceiptLink(paymentId: string, b: Branch): Promise<string> {
+  const { data, error } = await sb().rpc('create_receipt_link', { p_payment_id: pfxOf(b) + paymentId });
+  if (error) throw new Error(friendly(error) + NEEDS_RECEIPT_SQL);
+  return String(data);
+}
+export async function getReceiptRaw(token: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await sb().rpc('get_receipt', { p_token: token });
+  if (error) throw new Error(friendly(error));
+  const d = data as Record<string, unknown> | null;
+  return d && d.ok ? d : null;
+}
