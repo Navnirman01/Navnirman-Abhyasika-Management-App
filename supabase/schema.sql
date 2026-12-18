@@ -112,6 +112,7 @@ create table if not exists public.settings (
   plans          jsonb not null,           -- [{id,name,months,price(paise)}]
   receipt_prefix text  not null default 'RCP'
 );
+alter table public.settings add column if not exists fees jsonb;   -- editable fee table (database/fee-settings.sql)
 
 -- Upgrade an older single-branch database (settings used to be one row with id = 1)
 do $$

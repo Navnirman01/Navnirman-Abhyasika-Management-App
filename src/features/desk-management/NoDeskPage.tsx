@@ -7,7 +7,7 @@ import { enrollmentFin } from '../../services/demo/selectors';
 import * as repo from '../../services/demo/repository';
 import { CATEGORY_LABEL, fmtDate, inr, todayStr } from '../../utils/format';
 import { CATEGORIES } from '../../utils/desks';
-import { NO_DESK_FEE, monthlyFee, moveDifference, isPremiumDesk } from '../../utils/fees';
+import { noDeskFee, monthlyFee, moveDifference, isPremiumDesk } from '../../utils/fees';
 import type { Category, Enrollment, Student } from '../../types';
 
 function AssignDeskModal({ en, st, onClose }: { en: Enrollment; st: Student; onClose: () => void }) {
@@ -17,7 +17,7 @@ function AssignDeskModal({ en, st, onClose }: { en: Enrollment; st: Student; onC
   const free = useMemo(() => [...deskMap.values()].filter(i => i.desk.category === cat && i.status === 'available').sort((a, b) => a.desk.number - b.desk.number), [deskMap, cat]);
   const fee = deskId ? monthlyFee(deskId) : 0;
   const from = todayStr() > en.startDate ? todayStr() : en.startDate;
-  const diff = deskId ? moveDifference(NO_DESK_FEE, fee || NO_DESK_FEE, from, en.validTill) : 0;
+  const diff = deskId ? moveDifference(noDeskFee(), fee || noDeskFee(), from, en.validTill) : 0;
   const submit = () => { if (act((d, by) => repo.moveToDesk(d, by, en.id, deskId), `Desk ${deskId} assigned to ${st.name}.`)) onClose(); };
   return (
     <Modal title={`Assign a desk to ${st.name}`} size="sm" onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={!deskId} icon={<UserCheck size={16} />} onClick={submit}>Assign desk</Button></>}>
@@ -25,7 +25,7 @@ function AssignDeskModal({ en, st, onClose }: { en: Enrollment; st: Student; onC
         <Field label="Desk category"><Select value={cat} onChange={e => { setCat(e.target.value as Category); setDeskId(''); }}>{cats.map(c => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</Select></Field>
         <Field label={`Desk (${free.length} available)`}><Select value={deskId} onChange={e => setDeskId(e.target.value)}><option value="">— Select desk —</option>{free.map(i => <option key={i.desk.id} value={i.desk.id}>{i.desk.id} · {inr(monthlyFee(i.desk.id))} / month{isPremiumDesk(i.desk.id) ? ' · Premium' : ''}</option>)}</Select></Field>
         {deskId && <div className="rounded-xl bg-tint p-3 text-sm space-y-1">
-          <div>Monthly fee changes from <b>{inr(NO_DESK_FEE)}</b> to <b>{inr(fee)}</b> from the next month.</div>
+          <div>Monthly fee changes from <b>{inr(noDeskFee())}</b> to <b>{inr(fee)}</b> from the next month.</div>
           <div>For the current period (till {fmtDate(en.validTill)}) the fee changes by <b className={diff > 0 ? 'text-bad' : 'text-ok'}>{diff >= 0 ? '+' : '−'}{inr(Math.abs(diff))}</b>: new total {inr(Math.max(0, en.totalFees + diff))}.</div>
         </div>}
       </div>
@@ -44,7 +44,7 @@ export default function NoDeskPage() {
   return (
     <div>
       <Link to="/admin/desks" className="inline-flex items-center gap-1 text-sm text-brand mb-3"><ArrowLeft size={14} />Desk Management</Link>
-      <PageHeader title="Without desk" subtitle={`Admitted students waiting for a desk · ${inr(NO_DESK_FEE)} / month until a desk is assigned`} />
+      <PageHeader title="Without desk" subtitle={`Admitted students waiting for a desk · ${inr(noDeskFee())} / month until a desk is assigned`} />
       <div className="grid grid-cols-3 gap-3 mb-4">
         <StatCard label="Waiting" value={boys + girls} icon={<Users size={20} />} tone="orange" /><StatCard label="Boys" value={boys} icon={<Users size={20} />} tone="blue" /><StatCard label="Girls" value={girls} icon={<Users size={20} />} tone="navy" />
       </div>

@@ -1,0 +1,11 @@
+-- =====================================================================
+--  नवनिर्माण अभ्यासिका  —  Editable fees (Settings → Fees)
+--
+--  Run this WHOLE file once in:  Supabase Dashboard → SQL Editor → New query → Run
+--  Safe to re-run. It changes no student, fee or payment data.
+--
+--  Adds one column, settings.fees (the fee table: seat fees, no-desk fee, registration fee,
+--  deposit and the 3-month discount). Until you run it, fees you edit in the app cannot be saved
+--  to the database; after it, they are saved and shared by every staff login.
+-- =====================================================================
+alter table public.settings add column if not exists fees jsonb;

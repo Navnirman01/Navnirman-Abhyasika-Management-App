@@ -5,8 +5,8 @@ import { useApp } from '../../contexts/AppContext';
 import { Badge, Button, Card, ConfirmDialog, Field, Input, PageHeader, Tabs } from '../../components/ui';
 import { Logo } from '../../components/Logo';
 import * as repo from '../../services/demo/repository';
-import { inr } from '../../utils/format';
-import { DEPOSIT, NO_DESK_FEE, QUARTER_DISCOUNT, REG_FEE, tariffTable } from '../../utils/fees';
+import { inr, toPaise } from '../../utils/format';
+import { DEFAULT_FEES, cleanFees, getFeeConfig, tariffTable, type FeeConfig } from '../../utils/fees';
 import { defaultSettings } from '../../services/demo/seed';
 import { sectionSize } from '../../utils/desks';
 import type { Settings } from '../../types';
@@ -15,10 +15,12 @@ import { buildDatasets, exportCsv, exportWorkbook } from '../../utils/exportAll'
 type Tab = 'inst' | 'desks' | 'fees' | 'staff' | 'receipt' | 'look' | 'export' | 'data';
 export default function SettingsPage() {
   const { db, act, resetDemo, mode, staff, toast } = useApp(); const [busy, setBusy] = useState(false);
+  const [fx, setFx] = useState<FeeConfig>(() => structuredClone(getFeeConfig()));
+  const fxOk = !!cleanFees(fx); const fxDirty = JSON.stringify(fx) !== JSON.stringify(getFeeConfig());
   const [tab, setTab] = useState<Tab>('inst');
   const [d, setD] = useState<Settings>(() => structuredClone(db.settings));
   const [confirm, setConfirm] = useState<null | 'reset' | 'empty'>(null);
-  const save = (msg: string, next = d) => act((x, by) => repo.updateSettings(x, by, next), msg);
+  const save = (msg: string, next = d) => act((x, by) => repo.updateSettings(x, by, { ...next, fees: next.fees ?? x.settings.fees }), msg); // other tabs never wipe the saved fees
   const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
   const total = d.desks.general + d.desks.mpsc + d.desks.girls;
   const inst = (k: keyof Settings['institution'], v: string) => setD({ ...d, institution: { ...d.institution, [k]: v } });
@@ -46,16 +48,19 @@ export default function SettingsPage() {
           <p className="text-xs text-mute">Total always equals General + MPSC + Girls. Desks that are in use cannot be removed. Default distribution: 50 / 34 / 23 = 107 (seats 1–107, as per the floor plan).</p>
           <div className="flex gap-2"><Button onClick={() => save(`Desk configuration saved — ${total} desks.`)}>Save desk settings</Button><Button variant="secondary" onClick={() => setD({ ...d, desks: { general: 50, mpsc: 34, girls: 23, sections: 1 } })}>Use 50 / 34 / 23</Button></div></div>)}
         {tab === 'fees' && (<div className="space-y-4">
-          <div className="text-sm text-mute">Monthly fee depends on the desk (seat number). Morning and Night shifts pay the same. These are the fees the app charges.</div>
-          <div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-sm"><thead><tr>{['Section', 'Type', 'Seat numbers', '1 month', '3 months'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
-            <tbody>{tariffTable().map(r => <tr key={r.category + r.seats} className="border-t border-line"><td className="td font-semibold">{r.category}</td><td className="td"><Badge tone={r.type === 'Premium' ? 'orange' : 'gray'}>{r.type}</Badge></td><td className="td">{r.seats}</td><td className="td font-semibold">{inr(r.monthly)}</td><td className="td">{inr(r.quarter)}</td></tr>)}</tbody></table></div>
-          <div className="grid sm:grid-cols-2 gap-2 text-sm">
-            <div className="rounded-lg bg-tint px-3 py-2 flex justify-between"><span>Without desk (waiting list)</span><b>{inr(NO_DESK_FEE)} / month</b></div>
-            <div className="rounded-lg bg-tint px-3 py-2 flex justify-between"><span>Registration fee (once, not refundable)</span><b>{inr(REG_FEE)}</b></div>
-            <div className="rounded-lg bg-tint px-3 py-2 flex justify-between"><span>Deposit (refundable after 3 months)</span><b>{inr(DEPOSIT)}</b></div>
-            <div className="rounded-lg bg-tint px-3 py-2 flex justify-between"><span>3 months in one go</span><b>{inr(QUARTER_DISCOUNT)} off</b></div>
+          <div className="text-sm text-mute">Monthly fee depends on the desk (seat number); Morning and Night shifts pay the same. Change an amount and press <b>Save fees</b> — new admissions, renewals and reports use it from then on. Fees already collected are not changed.</div>
+          <div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-sm"><thead><tr>{['Section', 'Type', 'Seat numbers', '1 month (₹)', '3 months'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
+            <tbody>{fx.bands.map((bd, i) => { const r = tariffTable(fx)[i]; return <tr key={i} className="border-t border-line"><td className="td font-semibold">{r.category}</td><td className="td"><Badge tone={r.type === 'Premium' ? 'orange' : 'gray'}>{r.type}</Badge></td><td className="td">{r.seats}</td>
+              <td className="td"><Input type="number" min={1} className="w-28" value={bd.fee / 100} onChange={e => setFx({ ...fx, bands: fx.bands.map((x, j) => j === i ? { ...x, fee: toPaise(e.target.value) } : x) })} /></td><td className="td">{inr(r.quarter)}</td></tr>; })}</tbody></table></div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Field label="Without desk (₹ / month)"><Input type="number" min={0} value={fx.noDesk / 100} onChange={e => setFx({ ...fx, noDesk: toPaise(e.target.value) })} /></Field>
+            <Field label="Registration fee (₹, once)" hint="Not refundable"><Input type="number" min={0} value={fx.reg / 100} onChange={e => setFx({ ...fx, reg: toPaise(e.target.value) })} /></Field>
+            <Field label="Deposit (₹)" hint="Refundable after 3 months"><Input type="number" min={0} value={fx.deposit / 100} onChange={e => setFx({ ...fx, deposit: toPaise(e.target.value) })} /></Field>
+            <Field label="Discount for 3 months in one go (₹)"><Input type="number" min={0} value={fx.quarterDiscount / 100} onChange={e => setFx({ ...fx, quarterDiscount: toPaise(e.target.value) })} /></Field>
           </div>
-          <p className="text-xs text-mute">Joining in the middle of a month: the first month is charged per day (monthly fee ÷ 30 × remaining days). Renewal always falls on the 1st; fee is due by the 3rd, late fee ₹30 per day after that. To change a price, the fee table in the app code has to be updated.</p></div>)}
+          {!fxOk && <div className="text-xs text-bad">Every seat fee must be above ₹0 and amounts cannot be negative.</div>}
+          <div className="flex flex-wrap gap-2"><Button disabled={!fxOk || !fxDirty} onClick={() => save('Fees saved.', { ...db.settings, fees: fx })}>Save fees</Button><Button variant="secondary" icon={<RotateCcw size={16} />} disabled={!fxDirty} onClick={() => setFx(getFeeConfig())}>Undo changes</Button><Button variant="ghost" onClick={() => setFx(structuredClone(DEFAULT_FEES))}>Fill default fees</Button></div>
+          <p className="text-xs text-mute">Joining in the middle of a month: the first month is charged per day (monthly fee ÷ 30 × remaining days). Renewal always falls on the 1st; fee is due by the 3rd, late fee ₹30 per day after that. A seat with fee ₹700 or more is shown as Premium (gold border on the floor plan). Seat ranges follow the floor plan and cannot be changed here.</p></div>)}
         {tab === 'staff' && (<div className="space-y-3">{db.staff.map(s => <div key={s.id} className="flex items-center justify-between p-3 rounded-xl bg-tint"><div><div className="font-medium">{s.name}</div><div className="text-xs text-mute">{s.role}</div></div>{mode === 'demo' && <Badge tone="orange">Demo</Badge>}</div>)}<Link to="/admin/staff"><Button variant="secondary">Manage staff profiles</Button></Link></div>)}
         {tab === 'receipt' && (<div className="space-y-4"><Field label="Receipt number prefix" hint={`Example: ${d.receiptPrefix}${new Date().getFullYear()}0001. Applies to new receipts only.`}><Input value={d.receiptPrefix} maxLength={8} onChange={e => setD({ ...d, receiptPrefix: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} /></Field>
           <div className="text-sm text-mute">Business details on receipts come from the Institution tab.</div><Button disabled={!d.receiptPrefix} onClick={() => save('Receipt settings saved.')}>Save</Button></div>)}

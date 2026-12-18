@@ -1,4 +1,5 @@
 import { supabase } from './client';
+import { cleanFees } from '../../utils/fees';
 import type { Branch, Desk, Enrollment, Expense, LogEntry, Payment, Renewal, Reservation, Staff, Student, Settings } from '../../types';
 
 export type Row = Record<string, unknown>;
@@ -13,9 +14,9 @@ export const staffTo = (x: Staff): Row => ({ id: x.id, name: x.name, role: x.rol
 // ---- settings ----
 export const settingsFrom = (r: Row, dark: boolean): Settings => ({
   institution: r.institution as Settings['institution'], desks: r.desks as Settings['desks'], plans: r.plans as Settings['plans'],
-  receiptPrefix: s(r.receipt_prefix) || 'RCP', dark,
+  receiptPrefix: s(r.receipt_prefix) || 'RCP', dark, fees: cleanFees(r.fees) ?? undefined,
 });
-export const settingsTo = (x: Settings): Row => ({ institution: x.institution, desks: x.desks, plans: x.plans, receipt_prefix: x.receiptPrefix });
+export const settingsTo = (x: Settings): Row => ({ institution: x.institution, desks: x.desks, plans: x.plans, receipt_prefix: x.receiptPrefix, ...(x.fees ? { fees: x.fees } : {}) }); // fees is sent only once edited, so the app works before database/fee-settings.sql is run
 
 // ---- desks ----
 export const deskFrom = (r: Row): Desk => ({ id: s(r.id), category: r.category as Desk['category'], number: n(r.number), section: s(r.section), maintenance: r.maintenance === true });

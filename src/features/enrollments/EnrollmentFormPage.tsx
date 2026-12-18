@@ -11,7 +11,7 @@ import { CATEGORIES } from '../../utils/desks';
 import type { Category, PayMethod, Slot } from '../../types';
 import AdmissionDocsModal from './AdmissionDocsModal';
 import { activeEnrollmentOf } from '../../services/demo/selectors';
-import { DEPOSIT, REG_FEE, monthlyFee, periodFee, planPrice, slotFee } from '../../utils/fees';
+import { depositFee, regFee, monthlyFee, periodFee, planPrice, slotFee } from '../../utils/fees';
 
 const NONE = '__none';
 
@@ -25,7 +25,7 @@ export default function EnrollmentFormPage() {
   const noDesk = deskId === NONE;
   const monthly = deskId && !noDesk ? monthlyFee(deskId) : monthlyFee('');
   const plan = usePlan(db.settings.plans, slot, undefined, undefined, monthly);
-  const [reg, setReg] = useState(String(REG_FEE / 100)); const [dep, setDep] = useState(String(DEPOSIT / 100));
+  const [reg, setReg] = useState(String(regFee() / 100)); const [dep, setDep] = useState(String(depositFee() / 100));
   const [initial, setInitial] = useState(''); const [method, setMethod] = useState<PayMethod>('Cash'); const [ref, setRef] = useState(''); const [notes, setNotes] = useState('');
   const [target, setTarget] = useState('');
   const [docs, setDocs] = useState<{ enr: string; pay?: string; student: string } | null>(null); const done = docs?.student ?? null;

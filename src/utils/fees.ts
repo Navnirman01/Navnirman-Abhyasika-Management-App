@@ -1,13 +1,43 @@
 import type { Slot } from '../types';
 import { addDays, dstr, parseD } from './format';
 
+/**
+ * All fee amounts live in one editable table (Settings → Fees). The app keeps the table of the open Shakha here
+ * (set from the saved settings), so every screen and report uses the same numbers. Amounts are in paise.
+ */
+export type FeeSection = 'general' | 'mpsc' | 'girls';
+export interface FeeBand { section: FeeSection; from: number; to: number; fee: number }
+export interface FeeConfig { bands: FeeBand[]; noDesk: number; reg: number; deposit: number; quarterDiscount: number }
+/** Default tariff: General 1–18 ₹700 · 19–50 ₹600 · MPSC 51–58 ₹750 · 59–84 ₹650 · Girls 85–93 ₹700 · 94–107 ₹600; no desk ₹500; registration ₹100; deposit ₹200; 3 months ₹150 off. */
+export const DEFAULT_FEES: FeeConfig = {
+  bands: [
+    { section: 'general', from: 1, to: 18, fee: 70000 }, { section: 'general', from: 19, to: 50, fee: 60000 },
+    { section: 'mpsc', from: 51, to: 58, fee: 75000 }, { section: 'mpsc', from: 59, to: 84, fee: 65000 },
+    { section: 'girls', from: 85, to: 93, fee: 70000 }, { section: 'girls', from: 94, to: 107, fee: 60000 },
+  ],
+  noDesk: 50000, reg: 10000, deposit: 20000, quarterDiscount: 15000,
+};
+let cfg: FeeConfig = DEFAULT_FEES;
+/** Checks a saved table (from the database or the form); returns null if it is unusable. */
+export function cleanFees(x: unknown): FeeConfig | null {
+  const c = x as Partial<FeeConfig> | null | undefined;
+  if (!c || !Array.isArray(c.bands) || c.bands.length !== DEFAULT_FEES.bands.length) return null;
+  const ok = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000000;
+  if (![c.noDesk, c.reg, c.deposit, c.quarterDiscount].every(ok)) return null;
+  // the seat ranges are fixed by the floor plan; only the fees can be changed
+  const bands = DEFAULT_FEES.bands.map((d, i) => { const f = (c.bands as FeeBand[])[i]?.fee; return ok(f) && (f as number) > 0 ? { ...d, fee: f as number } : null; });
+  if (bands.some(b => !b)) return null;
+  return { bands: bands as FeeBand[], noDesk: c.noDesk!, reg: c.reg!, deposit: c.deposit!, quarterDiscount: c.quarterDiscount! };
+}
+export function setFeeConfig(x?: unknown): void { cfg = cleanFees(x) ?? DEFAULT_FEES; }
+export const getFeeConfig = (): FeeConfig => cfg;
 /** Registration fee and refundable deposit paid once at admission (paise). */
-export const REG_FEE = 10000;
-export const DEPOSIT = 20000;
+export const regFee = (): number => cfg.reg;
+export const depositFee = (): number => cfg.deposit;
 /** Monthly fee for a student who is admitted but has no desk yet (paise). */
-export const NO_DESK_FEE = 50000;
+export const noDeskFee = (): number => cfg.noDesk;
 /** Taking 3 months in one go gets this much off (paise). There is no 6-month / 12-month plan. */
-export const QUARTER_DISCOUNT = 15000;
+export const quarterDiscount = (): number => cfg.quarterDiscount;
 export const PLAN_MONTHS = [1, 3];
 /** A desk whose monthly fee is at least this much is a "premium" desk (gets the gold border). */
 export const PREMIUM_FROM = 70000;
@@ -15,18 +45,12 @@ export const PREMIUM_FROM = 70000;
 /** Seat number from a desk id such as "G001", "M051" or "b1a2:F085". */
 export const seatOf = (deskId: string): number => { const m = /[GMF](\d{3})$/.exec(deskId); return m ? parseInt(m[1], 10) : 0; };
 
-/** Monthly fee by seat number: 1–18 ₹700 · 19–50 ₹600 · 51–58 ₹750 · 59–84 ₹650 · 85–93 ₹700 · 94–107 ₹600. */
+/** Monthly fee by seat number (from the fee table in Settings). 0 for a seat outside the tariff. */
 export function seatFee(n: number): number {
-  if (n >= 1 && n <= 18) return 70000;
-  if (n >= 19 && n <= 50) return 60000;
-  if (n >= 51 && n <= 58) return 75000;
-  if (n >= 59 && n <= 84) return 65000;
-  if (n >= 85 && n <= 93) return 70000;
-  if (n >= 94 && n <= 107) return 60000;
-  return 0;
+  return cfg.bands.find(b => n >= b.from && n <= b.to)?.fee ?? 0;
 }
 /** Monthly fee of a desk id; "" (no desk) = ₹500. Returns 0 for a desk outside the tariff. */
-export const monthlyFee = (deskId: string): number => (deskId ? seatFee(seatOf(deskId)) : NO_DESK_FEE);
+export const monthlyFee = (deskId: string): number => (deskId ? seatFee(seatOf(deskId)) : cfg.noDesk);
 export const isPremiumDesk = (deskId: string): boolean => !!deskId && seatFee(seatOf(deskId)) >= PREMIUM_FROM;
 /** Morning and Night shifts pay the same monthly fee (the desk tariff). */
 export const slotFee = (monthly: number, _slot: Slot): number => monthly;
@@ -46,7 +70,7 @@ export function periodFee(monthly: number, months: number, start: string): { tot
   const firstFee = day === 1 ? monthly : Math.min(monthly, Math.round((monthly * firstDays) / 30 / 100) * 100);
   const d = parseD(start);
   const validTill = dstr(new Date(d.getFullYear(), d.getMonth() + months, 0));
-  const total = firstFee + (months - 1) * monthly - (months >= 3 ? QUARTER_DISCOUNT : 0);
+  const total = firstFee + (months - 1) * monthly - (months >= 3 ? cfg.quarterDiscount : 0);
   return { total: Math.max(0, total), validTill, firstDays, firstFee };
 }
 /** Extra fee when a student with no desk moves onto a priced desk: the monthly difference for the days left. */
@@ -76,28 +100,12 @@ export function depositPolicy(startDate: string, today: string): { months: numbe
   return { months: Math.max(0, months), eligible: today >= from, eligibleFrom: from };
 }
 
-/** Standard price of a plan (not prorated): months × monthly fee, ₹150 off for 3 months. Shown in the plan dropdowns. */
-export const planPrice = (monthly: number, months: number): number => Math.max(0, months * monthly - (months >= 3 ? QUARTER_DISCOUNT : 0));
+/** Standard price of a plan (not prorated): months × monthly fee, quarter discount off for 3 months. Shown in the plan dropdowns. */
+export const planPrice = (monthly: number, months: number): number => Math.max(0, months * monthly - (months >= 3 ? cfg.quarterDiscount : 0));
 
-/** Seat ranges of the three desk categories (seats 1–107 of the floor plan). */
-const CATEGORY_SEATS = [
-  { key: 'general', label: 'General', from: 1, to: 50 },
-  { key: 'mpsc', label: 'MPSC', from: 51, to: 84 },
-  { key: 'girls', label: 'Girls', from: 85, to: 107 },
-] as const;
 export interface TariffRow { category: string; type: 'Premium' | 'Normal'; seats: string; monthly: number; quarter: number }
-/** The fee table shown in Settings → Fees. Built from seatFee(), so it can never differ from what the app charges. */
-export function tariffTable(): TariffRow[] {
-  const rows: TariffRow[] = [];
-  for (const c of CATEGORY_SEATS) {
-    let from: number = c.from;
-    for (let n: number = c.from; n <= c.to; n++) {
-      if (n === c.to || seatFee(n + 1) !== seatFee(n)) {
-        const monthly = seatFee(n);
-        rows.push({ category: c.label, type: monthly >= PREMIUM_FROM ? 'Premium' : 'Normal', seats: from === n ? String(n) : `${from} – ${n}`, monthly, quarter: planPrice(monthly, 3) });
-        from = n + 1;
-      }
-    }
-  }
-  return rows;
+const SECTION_LABEL: Record<FeeSection, string> = { general: 'General', mpsc: 'MPSC', girls: 'Girls' };
+/** The fee table shown in Settings → Fees, read from the same table the app charges from. */
+export function tariffTable(c: FeeConfig = cfg): TariffRow[] {
+  return c.bands.map(b => ({ category: SECTION_LABEL[b.section], type: b.fee >= PREMIUM_FROM ? 'Premium' : 'Normal', seats: b.from === b.to ? String(b.from) : `${b.from} – ${b.to}`, monthly: b.fee, quarter: Math.max(0, 3 * b.fee - c.quarterDiscount) }));
 }

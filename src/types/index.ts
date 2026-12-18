@@ -53,6 +53,8 @@ export interface Settings {
   desks: { general: number; mpsc: number; girls: number; sections: number };
   plans: FeePlan[];
   receiptPrefix: string;
+  /** Fee table edited in Settings → Fees (see utils/fees.ts). Missing = the default tariff. */
+  fees?: import('../utils/fees').FeeConfig;
   dark: boolean;
 }
 export interface DB {

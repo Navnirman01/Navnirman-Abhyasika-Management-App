@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { setFeeConfig } from '../utils/fees';
 import type { Branch, DB, Staff } from '../types';
 import { DB_VERSION, makeSeed } from '../services/demo/seed';
 import { deskInfoMap, type DeskInfo } from '../services/demo/selectors';
@@ -61,6 +62,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [mode] = useState<Mode>(initialMode);
   const cloud = mode === 'cloud';
   const [db, setDb] = useState<DB>(() => (cloud ? emptyDb() : load()));
+  setFeeConfig(db.settings.fees); // every screen charges from the fee table saved in Settings
   const dbRef = useRef(db);
   const [staffId, setStaffId] = useState<string | null>(() => { if (cloud) return null; try { return localStorage.getItem(SESSION); } catch { return null; } });
   const [ready, setReady] = useState(!cloud);

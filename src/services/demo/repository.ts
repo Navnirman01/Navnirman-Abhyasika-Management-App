@@ -2,7 +2,7 @@ import type { Category, DB, Enrollment, Expense, FeePlan, Payment, PayMethod, Re
 import { addMonths, fmtDate, CATEGORY_LABEL, isMobile, slotsConflict, SLOT_NAME, todayStr, uid } from '../../utils/format';
 import { buildDesks, CATEGORIES } from '../../utils/desks';
 import { deskInfoMap, enrollmentFin, activeEnrollmentOf } from './selectors';
-import { monthlyFee, moveDifference } from '../../utils/fees';
+import { cleanFees, monthlyFee, moveDifference } from '../../utils/fees';
 
 export type Result<T> = { db: DB; result: T };
 const fail = (m: string): never => { throw new Error(m); };
@@ -274,6 +274,7 @@ export function updateSettings(db: DB, by: string, s: Settings): Result<void> {
     const lost = [...map.values()].filter(i => i.desk.category === c && i.desk.number > keepNums && (i.enrollments.length || i.reservation));
     if (lost.length) fail(`Cannot reduce ${CATEGORY_LABEL[c as Category]} desks: ${lost.map(l => l.desk.id).join(', ')} are in use.`);
   }
+  if (s.fees && !cleanFees(s.fees)) fail('Every fee must be a valid amount (seat fees above zero).');
   if (s.plans.some(p => !p.name.trim() || p.months < 1 || p.price <= 0)) fail('Every fee plan needs a name, duration and a price.');
   return { db: addLog({ ...db, settings: s, desks: buildDesks(s.desks, db.desks) }, by, 'Settings Updated', 'Application settings updated'), result: undefined };
 }
