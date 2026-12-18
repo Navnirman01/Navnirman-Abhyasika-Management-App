@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Moon, Plus, RotateCcw, Sun, Trash2 } from 'lucide-react';
+import { Download, FileSpreadsheet, Moon, Plus, RotateCcw, Sun, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../contexts/AppContext';
 import { Badge, Button, Card, ConfirmDialog, Field, Input, PageHeader, Tabs } from '../../components/ui';
@@ -9,10 +9,11 @@ import { inr, toPaise } from '../../utils/format';
 import { defaultSettings } from '../../services/demo/seed';
 import { sectionSize } from '../../utils/desks';
 import type { Settings } from '../../types';
+import { buildDatasets, exportCsv, exportWorkbook } from '../../utils/exportAll';
 
-type Tab = 'inst' | 'desks' | 'fees' | 'staff' | 'receipt' | 'look' | 'data';
+type Tab = 'inst' | 'desks' | 'fees' | 'staff' | 'receipt' | 'look' | 'export' | 'data';
 export default function SettingsPage() {
-  const { db, act, resetDemo, mode } = useApp();
+  const { db, act, resetDemo, mode, staff, toast } = useApp(); const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>('inst');
   const [d, setD] = useState<Settings>(() => structuredClone(db.settings));
   const [confirm, setConfirm] = useState<null | 'reset' | 'empty'>(null);
@@ -23,7 +24,7 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader title="Settings" subtitle="Institution, desks, fees and application preferences" />
-      <Tabs value={tab as string} onChange={t => setTab(t as Tab)} tabs={[{ id: 'inst', label: 'Institution' }, { id: 'desks', label: 'Desks' }, { id: 'fees', label: 'Fees' }, { id: 'staff', label: 'Staff' }, { id: 'receipt', label: 'Receipts' }, { id: 'look', label: 'Appearance' }].concat(mode === 'demo' ? [{ id: 'data', label: 'Demo Data' }] : [])} />
+      <Tabs value={tab as string} onChange={t => setTab(t as Tab)} tabs={[{ id: 'inst', label: 'Institution' }, { id: 'desks', label: 'Desks' }, { id: 'fees', label: 'Fees' }, { id: 'staff', label: 'Staff' }, { id: 'receipt', label: 'Receipts' }, { id: 'look', label: 'Appearance' }].concat(staff?.role === 'Super Admin' ? [{ id: 'export', label: 'Export data' }] : []).concat(mode === 'demo' ? [{ id: 'data', label: 'Demo Data' }] : [])} />
       <Card className="p-5 mt-4 max-w-3xl">
         {tab === 'inst' && (<div className="space-y-4">
           <div className="flex items-center gap-4"><Logo size={72} /><div className="text-sm text-mute">The Navnirman Abhyasika logo is used on receipts, ID cards and the app.</div></div>
@@ -56,6 +57,13 @@ export default function SettingsPage() {
         {tab === 'staff' && (<div className="space-y-3">{db.staff.map(s => <div key={s.id} className="flex items-center justify-between p-3 rounded-xl bg-tint"><div><div className="font-medium">{s.name}</div><div className="text-xs text-mute">{s.role}</div></div>{mode === 'demo' && <Badge tone="orange">Demo</Badge>}</div>)}<Link to="/admin/staff"><Button variant="secondary">Manage staff profiles</Button></Link></div>)}
         {tab === 'receipt' && (<div className="space-y-4"><Field label="Receipt number prefix" hint={`Example: ${d.receiptPrefix}${new Date().getFullYear()}0001. Applies to new receipts only.`}><Input value={d.receiptPrefix} maxLength={8} onChange={e => setD({ ...d, receiptPrefix: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} /></Field>
           <div className="text-sm text-mute">Business details on receipts come from the Institution tab.</div><Button disabled={!d.receiptPrefix} onClick={() => save('Receipt settings saved.')}>Save</Button></div>)}
+        {tab === 'export' && staff?.role === 'Super Admin' && (() => { const sets = buildDatasets(db); return (<div className="space-y-4">
+          <div className="text-sm text-mute">Download everything the app stores. Keep these files safe — they contain students' personal details. Photos are not included. Deleted students and enrollments are included with “Deleted = Yes”.</div>
+          <div className="rounded-xl bg-tint p-4 space-y-2"><div className="font-semibold">All data in one Excel file</div><div className="text-xs text-mute">One sheet each: {sets.map(x => x.label).join(' · ')}</div>
+            <Button icon={<FileSpreadsheet size={16} />} disabled={busy} onClick={async () => { setBusy(true); try { await exportWorkbook(sets); toast('ok', 'Excel file downloaded.'); } catch { toast('err', 'Could not create the Excel file.'); } finally { setBusy(false); } }}>{busy ? 'Preparing…' : 'Download all data (Excel)'}</Button></div>
+          <div className="rounded-xl border border-line p-4 space-y-2"><div className="font-semibold">Download one kind of data (CSV)</div>
+            <div className="grid sm:grid-cols-2 gap-2">{sets.map(x => <div key={x.id} className="flex items-center justify-between gap-2 rounded-lg bg-tint px-3 py-2"><div className="text-sm"><b>{x.label}</b> <span className="text-mute">· {x.rows.length} rows</span></div><div className="flex gap-1"><Button size="sm" variant="secondary" icon={<Download size={14} />} onClick={() => exportCsv(x)}>CSV</Button><Button size="sm" variant="secondary" icon={<FileSpreadsheet size={14} />} onClick={() => exportWorkbook([x], `Navnirman_${x.label.replace(/\W+/g, '_')}_${new Date().toISOString().slice(0, 10)}`).catch(() => toast('err', 'Could not create the Excel file.'))}>Excel</Button></div></div>)}</div></div>
+        </div>); })()}
         {tab === 'look' && (<div className="space-y-4"><div className="grid grid-cols-2 gap-3 max-w-sm">
           {[false, true].map(m => <button key={String(m)} onClick={() => { setD({ ...d, dark: m }); save(m ? 'Dark mode enabled.' : 'Light mode enabled.', { ...d, dark: m }); }} className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 ${db.settings.dark === m ? 'border-brand bg-tint' : 'border-line'}`}>{m ? <Moon /> : <Sun />}<span className="text-sm font-medium">{m ? 'Dark' : 'Light'}</span></button>)}</div></div>)}
         {tab === 'data' && (<div className="space-y-4"><p className="text-sm text-mute">All data lives in this browser's localStorage. Nothing is synced to a server.</p>
