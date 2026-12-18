@@ -48,13 +48,14 @@ export const enrollmentFrom = (r: Row, renewals: Renewal[]): Enrollment => ({
   planId: s(r.plan_id), totalFees: n(r.total_fees), startDate: s(r.start_date), validTill: s(r.valid_till), active: r.active === true,
   endedAt: r.ended_at ? s(r.ended_at) : undefined, releaseReason: r.release_reason ? s(r.release_reason) : undefined,
   releasedBy: r.released_by ? s(r.released_by) : undefined, renewals: renewals.length ? renewals : undefined,
-  notes: s(r.notes), createdBy: s(r.created_by), createdAt: iso(r.created_at), deskAssignedBy: s(r.desk_assigned_by), imported: r.imported === true, regFee: n(r.reg_fee), deposit: n(r.deposit), deleted: r.deleted === true,
+  notes: s(r.notes), createdBy: s(r.created_by), createdAt: iso(r.created_at), deskAssignedBy: s(r.desk_assigned_by), imported: r.imported === true, regFee: n(r.reg_fee), deposit: n(r.deposit), deleted: r.deleted === true, target: r.target ? s(r.target) : undefined,
 });
 export const enrollmentTo = (x: Enrollment): Row => ({
   id: x.id, student_id: x.studentId, desk_id: x.deskId || null, category: x.category, slot: x.slot, plan_id: x.planId, total_fees: x.totalFees,
   start_date: x.startDate, valid_till: x.validTill, active: x.active, ended_at: x.endedAt ?? null, release_reason: x.releaseReason ?? null,
   released_by: x.releasedBy ?? null, notes: x.notes ?? '', created_by: x.createdBy, created_at: x.createdAt, desk_assigned_by: x.deskAssignedBy, imported: !!x.imported, reg_fee: x.regFee ?? 0, deposit: x.deposit ?? 0,
   ...(x.deleted ? { deleted: true } : {}),
+  ...(x.target ? { target: x.target } : {}), // only sent when filled, so the app keeps working before database/admission-links.sql is run
 });
 export const renewalFrom = (r: Row): Renewal => ({ id: s(r.id), date: s(r.renewed_on), planId: s(r.plan_id), from: s(r.from_date), to: s(r.to_date), fees: n(r.fees), by: s(r.by_staff) });
 export const renewalTo = (x: Renewal, enrollmentId: string): Row => ({ id: x.id, enrollment_id: enrollmentId, renewed_on: x.date, plan_id: x.planId, from_date: x.from, to_date: x.to, fees: x.fees, by_staff: x.by });

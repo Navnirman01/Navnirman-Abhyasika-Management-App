@@ -27,6 +27,7 @@ export default function EnrollmentFormPage() {
   const plan = usePlan(db.settings.plans, slot, undefined, undefined, monthly);
   const [reg, setReg] = useState(String(REG_FEE / 100)); const [dep, setDep] = useState(String(DEPOSIT / 100));
   const [initial, setInitial] = useState(''); const [method, setMethod] = useState<PayMethod>('Cash'); const [ref, setRef] = useState(''); const [notes, setNotes] = useState('');
+  const [target, setTarget] = useState('');
   const [docs, setDocs] = useState<{ enr: string; pay?: string; student: string } | null>(null); const done = docs?.student ?? null;
   const ex = db.students.find(s => s.id === existing);
   const girlsOnly = !noDesk && category === 'girls' && (ex ? ex.gender !== 'F' : sv.gender !== 'F');
@@ -39,7 +40,7 @@ export default function EnrollmentFormPage() {
   const first = tariff ? periodFee(slotFee(monthly, slot), plan.plans.find(p => p.id === plan.planId)?.months ?? 1, plan.start) : null;
   const submit = () => {
     if (!deskId) return;
-    const r = act((d, by) => repo.enrollStudent(d, by, { student: sv, existingStudentId: existing || undefined, deskId: noDesk ? '' : deskId, regFee: regP, deposit: depP, slot, planId: plan.planId, totalFees: total, startDate: plan.start, validTill: plan.validTill, initialPayment: init, method, ref, notes, reservationId }), 'Enrollment completed.');
+    const r = act((d, by) => repo.enrollStudent(d, by, { student: sv, existingStudentId: existing || undefined, deskId: noDesk ? '' : deskId, regFee: regP, deposit: depP, slot, planId: plan.planId, totalFees: total, startDate: plan.start, validTill: plan.validTill, initialPayment: init, method, ref, notes, reservationId, target }), 'Enrollment completed.');
     if (r) setDocs({ enr: r.enrollment.id, pay: r.payment?.id, student: r.student.id });
   };
   return (
@@ -71,6 +72,7 @@ export default function EnrollmentFormPage() {
             <Field label="Initial payment (₹)" hint={init > 0 ? `Balance: ${inr(Math.max(0, total - init))}` : `Full amount ${inr(total)} — leave empty for no payment`} error={init > total ? 'Cannot exceed total fees' : undefined}><Input type="number" min={0} value={initial} onChange={e => setInitial(e.target.value)} /></Field>
             <Field label="Payment method"><Select value={method} onChange={e => setMethod(e.target.value as PayMethod)}>{(['Cash', 'UPI', 'Bank Transfer', 'Card', 'Other'] as PayMethod[]).map(m => <option key={m}>{m}</option>)}</Select></Field>
             {init > 0 && method !== 'Cash' && <Field label="Transaction reference *" className="sm:col-span-2"><Input value={ref} onChange={e => setRef(e.target.value)} /></Field>}
+            <Field label="Target / उद्दिष्ट" hint="Exam or goal the student is preparing for (e.g. Police Bharti, MPSC, NEET). Printed on the admission form." className="sm:col-span-2"><Input value={target} maxLength={120} onChange={e => setTarget(e.target.value)} placeholder="e.g. MPSC / पोलीस भरती" /></Field>
             <Field label="Notes" className="sm:col-span-2"><Textarea rows={2} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
           </div>
           <Button className="w-full" icon={<Check size={16} />} disabled={!deskId || girlsOnly || init > total || !!done} onClick={submit}>Complete enrollment</Button>

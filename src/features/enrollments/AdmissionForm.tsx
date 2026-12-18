@@ -8,7 +8,8 @@ import { fmtDate, inr, SLOT_NAME, enrCategory } from '../../utils/format';
 import { monthlyFee } from '../../utils/fees';
 import { openWhatsApp } from '../../utils/whatsapp';
 import { WaFallback } from '../../components/WaFallback';
-import type { DB } from '../../types';
+import type { DB, Enrollment, Settings, Student } from '../../types';
+import { createAdmissionLink, admissionUrl } from '../../services/admissionLinks';
 import ReceiptView from '../receipts/ReceiptView';
 
 export type FormLang = 'mr' | 'en';
@@ -72,19 +73,21 @@ const Box = ({ k, v, w }: { k: string; v?: string; w?: number }) => (
 );
 
 /** The admission details as a WhatsApp message (the PDF/printed form itself cannot be attached by a link). */
-export function admissionText(db: DB, enrollmentId: string, lang: FormLang): string {
+export function admissionText(db: DB, enrollmentId: string, lang: FormLang, link = ''): string {
   const e = db.enrollments.find(x => x.id === enrollmentId); const s = db.students.find(x => x.id === e?.studentId);
   if (!e || !s) return '';
   const inst = db.settings.institution; const mr = lang === 'mr';
   const seat = e.deskId || (mr ? 'डेस्क नाही' : 'No desk');
   const L = mr ? [
-    `*${inst.nameMr}* – प्रवेश तपशील`, `नाव: ${s.name}`, `सदस्य क्र.: ${s.id}`, `बैठक क्रमांक: ${seat}`, `शिफ्ट: ${SLOT_NAME[e.slot]}`, `मासिक शुल्क: ${inr(monthlyFee(e.deskId))}`,
+    `*${inst.nameMr}* – प्रवेश तपशील`, `नाव: ${s.name}`, `सदस्य क्र.: ${s.id}`, ...(e.target ? [`उद्दिष्ट: ${e.target}`] : []), `बैठक क्रमांक: ${seat}`, `शिफ्ट: ${SLOT_NAME[e.slot]}`, `मासिक शुल्क: ${inr(monthlyFee(e.deskId))}`,
     ...(e.regFee || e.deposit ? [`नोंदणी शुल्क: ${inr(e.regFee ?? 0)} · डिपॉझिट: ${inr(e.deposit ?? 0)} (३ महिने पूर्ण झाल्यावरच परत)`] : []),
-    `वैधता: ${fmtDate(e.validTill)}`, 'शुल्क दरमहा १ ते ३ तारखेपर्यंत भरावे; ३ तारखेनंतर विलंब शुल्क लागू होईल.', 'धन्यवाद!',
+    `वैधता: ${fmtDate(e.validTill)}`, 'शुल्क दरमहा १ ते ३ तारखेपर्यंत भरावे; ३ तारखेनंतर विलंब शुल्क लागू होईल.',
+    ...(link ? [`प्रवेश अर्ज (नियम व अटींसह) पाहण्यासाठी / डाउनलोड करण्यासाठी: ${link}`] : []), 'धन्यवाद!',
   ] : [
-    `*${inst.name}* – Admission details`, `Name: ${s.name}`, `Student ID: ${s.id}`, `Seat No.: ${seat}`, `Shift: ${SLOT_NAME[e.slot]}`, `Monthly fee: ${inr(monthlyFee(e.deskId))}`,
+    `*${inst.name}* – Admission details`, `Name: ${s.name}`, `Student ID: ${s.id}`, ...(e.target ? [`Target: ${e.target}`] : []), `Seat No.: ${seat}`, `Shift: ${SLOT_NAME[e.slot]}`, `Monthly fee: ${inr(monthlyFee(e.deskId))}`,
     ...(e.regFee || e.deposit ? [`Registration fee: ${inr(e.regFee ?? 0)} · Deposit: ${inr(e.deposit ?? 0)} (returned only after 3 months)`] : []),
-    `Valid till: ${fmtDate(e.validTill)}`, 'Fees are due between the 1st and 3rd of every month; a late fee applies after the 3rd.', 'Thank you!',
+    `Valid till: ${fmtDate(e.validTill)}`, 'Fees are due between the 1st and 3rd of every month; a late fee applies after the 3rd.',
+    ...(link ? [`View / download your admission form (with rules & conditions): ${link}`] : []), 'Thank you!',
   ];
   return L.join('\n');
 }
@@ -94,11 +97,15 @@ export function AdmissionForm({ enrollmentId, lang = 'mr' }: { enrollmentId: str
   const e = db.enrollments.find(x => x.id === enrollmentId);
   const s = db.students.find(x => x.id === e?.studentId);
   if (!e || !s) return <div className="text-sm text-mute">Enrollment not found.</div>;
+  return <AdmissionSheet e={e} s={s} inst={db.settings.institution} branchNo={branch.key === '' ? '02' : branch.name} lang={lang} />;
+}
+
+/** The printed form itself. Takes plain data so the staff screen and the public link page show the same sheet. */
+export function AdmissionSheet({ e, s, inst, branchNo: bNo, lang = 'mr' }: { e: Enrollment; s: Student; inst: Settings['institution']; branchNo: string; lang?: FormLang }) {
   const t = T[lang]; const rules = RULES[lang];
-  const inst = db.settings.institution;
   const num = (n?: number) => (n ? String(n / 100) : '');
   const reg = e.regFee ?? 0; const dep = e.deposit ?? 0;
-  const branchNo = branch.key === '' ? (lang === 'mr' ? '०२' : '02') : branch.name;
+  const branchNo = bNo === '02' && lang === 'mr' ? '०२' : bNo;
   const dd = fmtDate(e.startDate);
   return (
     <div className="overflow-x-auto bg-white rounded-lg border border-line">
@@ -111,7 +118,7 @@ export function AdmissionForm({ enrollmentId, lang = 'mr' }: { enrollmentId: str
             {lang === 'en' && <div style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: 1.5 }}>{inst.name.toUpperCase()}</div>}
             <div className="font-mr" style={{ fontSize: 10.5, marginTop: 2 }}>{lang === 'mr' ? '६० फुटी रोड, लाईफ केअर हॉस्पिटल, सोयगांव, मालेगांव जि. नाशिक' : '60 Feet Road, Life Care Hospital, Soygaon, Malegaon, Dist. Nashik'}</div>
             <div className="font-mr" style={{ fontSize: 10.5 }}>{t.director} :- {lang === 'mr' ? 'राहुल पवार सर, (M.Sc.-Physics, B.Ed.) मो. 9373856204 · लकी राजपूत, मो. 8177890283' : 'Rahul Pawar Sir (M.Sc.-Physics, B.Ed.) Mob. 9373856204 · Lucky Rajput, Mob. 8177890283'}</div>
-            <div style={{ fontSize: 10.5 }}>Mail- navnirmanabhyasika01@gmail.com</div>
+            <div className="font-mr" style={{ fontSize: 10.5 }}>{lang === 'mr' ? 'मो.' : 'Mob.'} +91 9185156204 · Mail- navnirmanabhyasika01@gmail.com</div>
           </div>
         </div>
         <div style={{ borderTop: '2px dashed #000', margin: '8px 0 8px' }} />
@@ -125,7 +132,7 @@ export function AdmissionForm({ enrollmentId, lang = 'mr' }: { enrollmentId: str
             <Line k={t.address} v={s.address} />
             <Line k={t.edu} v={s.education} />
             <div style={{ display: 'flex', gap: 14 }}><Line k={t.cat} v={enrCategory(e)} /><Line k={t.mobile} v={s.mobile} w="75%" /></div>
-            <Line k={t.target} v="" />
+            <Line k={t.target} v={e.target} />
           </div>
           <div style={{ width: '31mm', height: '38mm', border: '1.5px solid #000', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 9.5, flexShrink: 0 }} className="font-mr">{t.photo}</div>
         </div>
@@ -159,7 +166,7 @@ export function AdmissionForm({ enrollmentId, lang = 'mr' }: { enrollmentId: str
 }
 
 export default function AdmissionDocsModalBody({ enrollmentId, paymentId }: { enrollmentId: string; paymentId?: string }) {
-  const { db, act, toast } = useApp();
+  const { db, act, toast, branch } = useApp();
   const e = db.enrollments.find(x => x.id === enrollmentId);
   const stu = db.students.find(x => x.id === e?.studentId);
   const [tab, setTab] = useState<'form' | 'receipt'>('form');
@@ -177,7 +184,7 @@ export default function AdmissionDocsModalBody({ enrollmentId, paymentId }: { en
               <Select value={lang} onChange={ev => setLang(ev.target.value as FormLang)}><option value="mr">मराठी (Marathi)</option><option value="en">English</option></Select>
             </Field>
             <Button icon={<Printer size={16} />} onClick={() => { window.print(); logPrint(); }}>Print admission form (A4)</Button>
-            <Button variant="success" icon={<MessageCircle size={16} />} disabled={!stu} onClick={() => { const msg = admissionText(db, enrollmentId, lang); setWa(msg); openWhatsApp(stu!.mobile, msg); toast('info', `Opening WhatsApp chat with ${stu!.name}… press Send there.`); }}>WhatsApp details</Button>
+            <Button variant="success" icon={<MessageCircle size={16} />} disabled={!stu} onClick={async () => { let link = ''; try { link = admissionUrl(await createAdmissionLink(enrollmentId, branch)); } catch (er) { toast('err', (er as Error).message + ' Sending without the form link.'); } const msg = admissionText(db, enrollmentId, lang, link); setWa(msg); openWhatsApp(stu!.mobile, msg); toast('info', `Opening WhatsApp chat with ${stu!.name}… press Send there.`); }}>WhatsApp details</Button>
           </div>)}
         {tab === 'form' && wa && stu && <WaFallback mobile={stu.mobile} text={wa} onCopied={() => toast('ok', 'Message copied.')} />}
       </div>

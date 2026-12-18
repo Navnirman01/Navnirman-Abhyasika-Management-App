@@ -29,6 +29,8 @@ export interface Enrollment {
   imported?: boolean;
   /** Registration fee and deposit taken at admission, in paise. They are part of totalFees for new admissions; for imported records they were paid before the app was used. */
   regFee?: number; deposit?: number;
+  /** Student's aim / target exam (उद्दिष्ट), printed on the admission form. */
+  target?: string;
   /** Deleted by the Super Admin: hidden from lists; its payments / receipts are kept. */
   deleted?: boolean;
 }

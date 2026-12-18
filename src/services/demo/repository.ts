@@ -112,7 +112,7 @@ export function addPenalty(db: DB, by: string, enrId: string, p: { amount: numbe
 }
 
 /** deskId '' = admitted without a desk (fee ₹500 a month); the student can be given a desk later with moveToDesk(). */
-export interface AssignInput { studentId: string; deskId: string; slot: Slot; planId: string; totalFees: number; startDate: string; validTill: string; notes?: string; reservationId?: string; regFee?: number; deposit?: number; }
+export interface AssignInput { studentId: string; deskId: string; slot: Slot; planId: string; totalFees: number; startDate: string; validTill: string; notes?: string; reservationId?: string; regFee?: number; deposit?: number; target?: string; }
 
 function checkDeskFree(db: DB, deskId: string, slot: Slot, reservationId?: string, ignoreEnrollment?: string) {
   const info = deskInfoMap(db).get(deskId) ?? fail('Desk does not exist.');
@@ -132,7 +132,7 @@ export function assignDesk(db: DB, by: string, a: AssignInput): Result<Enrollmen
   if (a.validTill < a.startDate) fail('Validity date cannot be before the start date.');
   const info = a.deskId ? checkDeskFree(db, a.deskId, a.slot, a.reservationId) : undefined;
   const en: Enrollment = {
-    id: nextSeq(db.enrollments.map(e => e.id), `ENR${year()}`, 4), studentId: st.id, deskId: a.deskId, category: info?.desk.category ?? 'general', regFee: a.regFee ?? 0, deposit: a.deposit ?? 0,
+    id: nextSeq(db.enrollments.map(e => e.id), `ENR${year()}`, 4), studentId: st.id, deskId: a.deskId, category: info?.desk.category ?? 'general', regFee: a.regFee ?? 0, deposit: a.deposit ?? 0, ...(a.target?.trim() ? { target: a.target.trim() } : {}),
     slot: a.slot, planId: a.planId, totalFees: a.totalFees, startDate: a.startDate, validTill: a.validTill, active: true,
     notes: a.notes ?? '', createdBy: by, createdAt: new Date().toISOString(), deskAssignedBy: by,
   };
@@ -233,14 +233,14 @@ export function renewEnrollment(db: DB, by: string, r: RenewInput): Result<{ pay
   return { db: cur, result: { payment } };
 }
 
-export interface EnrollInput { regFee?: number; deposit?: number; student: StudentInput; existingStudentId?: string; deskId: string; slot: Slot; planId: string; totalFees: number; startDate: string; validTill: string; initialPayment: number; method: PayMethod; ref: string; notes: string; reservationId?: string; }
+export interface EnrollInput { regFee?: number; deposit?: number; target?: string; student: StudentInput; existingStudentId?: string; deskId: string; slot: Slot; planId: string; totalFees: number; startDate: string; validTill: string; initialPayment: number; method: PayMethod; ref: string; notes: string; reservationId?: string; }
 export function enrollStudent(db: DB, by: string, i: EnrollInput): Result<{ student: Student; enrollment: Enrollment; payment?: Payment }> {
   let cur = db; let student: Student;
   if (i.existingStudentId) student = db.students.find(s => s.id === i.existingStudentId) ?? fail('Student not found.');
   else { const r = addStudent(cur, by, i.student); cur = r.db; student = r.result; }
   if (i.initialPayment < 0) fail('Initial payment cannot be negative.');
   if (i.initialPayment > i.totalFees) fail('Initial payment cannot exceed total fees.');
-  const a = assignDesk(cur, by, { studentId: student.id, deskId: i.deskId, slot: i.slot, planId: i.planId, totalFees: i.totalFees, startDate: i.startDate, validTill: i.validTill, notes: i.notes, reservationId: i.reservationId, regFee: i.regFee, deposit: i.deposit });
+  const a = assignDesk(cur, by, { studentId: student.id, deskId: i.deskId, slot: i.slot, planId: i.planId, totalFees: i.totalFees, startDate: i.startDate, validTill: i.validTill, notes: i.notes, reservationId: i.reservationId, regFee: i.regFee, deposit: i.deposit, target: i.target });
   cur = a.db;
   cur = addLog(cur, by, 'Admission Created', `Admission created for ${student.name} — ${i.deskId ? 'desk ' + i.deskId : 'no desk yet'}`, student.id);
   let payment: Payment | undefined;

@@ -7,6 +7,7 @@ import { drawIdCard, CARD_H, CARD_W } from '../../utils/idcard';
 import { useApp } from '../../contexts/AppContext';
 import { activeEnrollmentOf, admissionDate } from '../../services/demo/selectors';
 import { openWhatsApp } from '../../utils/whatsapp';
+import { WaFallback } from '../../components/WaFallback';
 import PhotoQrModal from './PhotoQrModal';
 import type { Student } from '../../types';
 
@@ -15,7 +16,7 @@ export default function IdCardView({ student }: { student: Student }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [blank, setBlank] = useState(!student.photo);
-  const [qr, setQr] = useState(false); const [del, setDel] = useState(false);
+  const [waMsg, setWaMsg] = useState<string | null>(null); const [qr, setQr] = useState(false); const [del, setDel] = useState(false);
   useEffect(() => { setBlank(!student.photo); }, [student.id, student.photo]);
   const en = activeEnrollmentOf(db, student.id);
   const inst = db.settings.institution; const adm = admissionDate(db, student.id);
@@ -36,7 +37,7 @@ export default function IdCardView({ student }: { student: Student }) {
   };
   const wa = () => {
     const msg = `Hello ${student.name}, your ${inst.name} ID card (ID ${student.id}${en ? `, desk ${en.deskId || 'No desk'}` : ''}) is ready. Please collect it from the reception.`;
-    openWhatsApp(student.mobile, msg); toast('info', 'Opening the WhatsApp chat — attach the downloaded PDF there if needed.');
+    setWaMsg(msg); openWhatsApp(student.mobile, msg); toast('info', 'Opening the WhatsApp chat — attach the downloaded PDF there if needed.');
   };
   return (
     <div className="flex flex-col items-center gap-4">
@@ -55,6 +56,7 @@ export default function IdCardView({ student }: { student: Student }) {
         <Button icon={<Download size={16} />} onClick={pdf} disabled={!ready}>Download PDF</Button>
         <Button variant="success" icon={<MessageCircle size={16} />} onClick={wa} disabled={!ready}>WhatsApp</Button>
       </div>
+      {waMsg && <WaFallback mobile={student.mobile} text={waMsg} onCopied={() => toast('ok', 'Message copied.')} />}
       {del && <ConfirmDialog title="Delete photo?" confirmLabel="Yes, delete photo" danger onClose={() => setDel(false)} onConfirm={() => { act((d, by) => repo.removeStudentPhoto(d, by, student.id), 'Photo deleted.'); setDel(false); }} message={<>Delete the saved photo of <b>{student.name}</b>? The ID card will show no photo until a new one is uploaded.</>} />}
       {qr && <PhotoQrModal student={student} onClose={() => setQr(false)} />}
     </div>

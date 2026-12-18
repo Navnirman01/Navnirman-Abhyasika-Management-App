@@ -219,6 +219,19 @@ export async function createReceiptLink(paymentId: string, b: Branch): Promise<s
   if (error) throw new Error(friendly(error) + NEEDS_RECEIPT_SQL);
   return String(data);
 }
+// ---- Shareable admission-form links (database/admission-links.sql) ----
+const NEEDS_ADMISSION_SQL = ' (Run database/admission-links.sql once in the Supabase SQL Editor.)';
+export async function createAdmissionLink(enrollmentId: string, b: Branch): Promise<string> {
+  const { data, error } = await sb().rpc('create_admission_link', { p_enrollment_id: pfxOf(b) + enrollmentId });
+  if (error) throw new Error(friendly(error) + NEEDS_ADMISSION_SQL);
+  return String(data);
+}
+export async function getAdmissionRaw(token: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await sb().rpc('get_admission', { p_token: token });
+  if (error) throw new Error(friendly(error));
+  const d = data as Record<string, unknown> | null;
+  return d && d.ok ? d : null;
+}
 export async function getReceiptRaw(token: string): Promise<Record<string, unknown> | null> {
   const { data, error } = await sb().rpc('get_receipt', { p_token: token });
   if (error) throw new Error(friendly(error));

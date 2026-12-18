@@ -9,8 +9,9 @@ export function WaFallback({ mobile, text, onCopied }: { mobile: string; text: s
   const copy = async () => { try { await navigator.clipboard.writeText(text); onCopied(); } catch { window.prompt('Copy this message:', text); } };
   return (
     <div ref={box} className="mt-4 mx-auto max-w-lg rounded-xl border border-line bg-tint p-3 text-center text-xs text-mute no-print">
-      <div className="mb-2">WhatsApp चॅट उघडला नाही का? / Chat did not open?</div>
+      <div className="mb-2">WhatsApp चॅट उघडला नाही का? / Chat did not open? (Desktop app / Web / Copy)</div>
       <div className="flex flex-wrap justify-center gap-2">
+        <a className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-card text-ink font-semibold" href={`whatsapp://send?phone=${phone}&text=${q}`}><ExternalLink size={14} /> WhatsApp Desktop</a>
         <a className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-card text-ink font-semibold" href={`https://web.whatsapp.com/send?phone=${phone}&text=${q}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> WhatsApp Web</a>
         <a className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-card text-ink font-semibold" href={`https://wa.me/${phone}?text=${q}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> wa.me</a>
         <button className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-card text-ink font-semibold" onClick={copy}><Copy size={14} /> Copy message</button>

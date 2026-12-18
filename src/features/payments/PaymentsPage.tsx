@@ -11,6 +11,7 @@ import { ReceiptModal } from '../receipts/ReceiptsPage';
 import { usePlan } from '../enrollments/usePlan';
 import { GRACE_DAY, lateDays, monthlyFee, planPrice, slotFee } from '../../utils/fees';
 import { openWhatsApp } from '../../utils/whatsapp';
+import { WaFallback } from '../../components/WaFallback';
 
 const METHODS: PayMethod[] = ['Cash', 'UPI', 'Bank Transfer', 'Card', 'Other'];
 const KIND = { admission: 'Admission', renewal: 'Renewal', instalment: 'Instalment' } as const;
@@ -82,7 +83,7 @@ function RenewForm({ en, onDone }: { en: Enrollment; onDone: (paymentId?: string
 }
 
 export default function PaymentsPage() {
-  const { db } = useApp(); const [sp] = useSearchParams();
+  const { db, toast } = useApp(); const [sp] = useSearchParams();
   const [q, setQ] = useState(''); const [sid, setSid] = useState(sp.get('student') ?? '');
   const [mode, setMode] = useState<'collect' | 'renew' | null>(null); const [receipt, setReceipt] = useState<string | null>(null);
 
@@ -93,12 +94,14 @@ export default function PaymentsPage() {
   const m = mode ?? (fin && fin.pending > 0 ? 'collect' : 'renew');
   const pays = db.payments.filter(p => p.studentId === sid).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const pick = (s: Student) => { setSid(s.id); setMode(null); setQ(''); };
-  const remind = (s: Student, e: Enrollment, pending: number) => openWhatsApp(s.mobile, `Hello ${s.name}, this is a reminder from ${db.settings.institution.name}. ${validity(e).d < 0 ? 'Your desk validity ended on ' + fmtDate(e.validTill) + '. ' : 'Your desk validity ends on ' + fmtDate(e.validTill) + '. '}${pending > 0 ? 'Pending fees: ' + inr(pending) + '. ' : ''}Please visit the library to renew. Thank you.`);
+  const [waRem, setWaRem] = useState<{ mobile: string; text: string } | null>(null);
+  const remind = (s: Student, e: Enrollment, pending: number) => { const text = `Hello ${s.name}, this is a reminder from ${db.settings.institution.name}. ${validity(e).d < 0 ? 'Your desk validity ended on ' + fmtDate(e.validTill) + '. ' : 'Your desk validity ends on ' + fmtDate(e.validTill) + '. '}${pending > 0 ? 'Pending fees: ' + inr(pending) + '. ' : ''}Please visit the library to renew. Thank you.`; setWaRem({ mobile: s.mobile, text }); openWhatsApp(s.mobile, text); };
   const recent = [...db.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10);
 
   return (
     <div>
       <PageHeader title="Payments" subtitle="Collect pending fees or renew a student for the next month" />
+      {waRem && <WaFallback mobile={waRem.mobile} text={waRem.text} onCopied={() => toast('ok', 'Message copied.')} />}
       <Card className="p-4 mb-4">
         <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-mute" /><Input className="pl-9 h-11" placeholder="Search student by name, ID or mobile…" value={q} onChange={e => setQ(e.target.value)} /></div>
         {hits.length > 0 && (

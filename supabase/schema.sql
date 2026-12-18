@@ -191,6 +191,8 @@ alter table public.enrollments add column if not exists imported boolean not nul
 alter table public.enrollments add column if not exists reg_fee bigint not null default 0;
 alter table public.enrollments add column if not exists deposit bigint not null default 0;
 alter table public.enrollments alter column desk_id drop not null;
+-- Student's aim / target exam (printed on the admission form); see database/admission-links.sql for the shareable form links
+alter table public.enrollments add column if not exists target text not null default '';
 create index if not exists enrollments_student_idx on public.enrollments (student_id);
 create index if not exists enrollments_desk_idx    on public.enrollments (desk_id) where active;
 
