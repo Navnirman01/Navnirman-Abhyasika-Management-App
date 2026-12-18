@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Download, FileSpreadsheet, Moon, Plus, RotateCcw, Sun, Trash2 } from 'lucide-react';
+import { Download, FileSpreadsheet, Moon, RotateCcw, Sun, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../contexts/AppContext';
 import { Badge, Button, Card, ConfirmDialog, Field, Input, PageHeader, Tabs } from '../../components/ui';
 import { Logo } from '../../components/Logo';
 import * as repo from '../../services/demo/repository';
-import { inr, toPaise } from '../../utils/format';
+import { inr } from '../../utils/format';
+import { DEPOSIT, NO_DESK_FEE, QUARTER_DISCOUNT, REG_FEE, tariffTable } from '../../utils/fees';
 import { defaultSettings } from '../../services/demo/seed';
 import { sectionSize } from '../../utils/desks';
 import type { Settings } from '../../types';
@@ -44,16 +45,17 @@ export default function SettingsPage() {
             <Field label="Desk numbering"><Input readOnly value="G001 · M051 · F085 (seat no.)" /></Field></div>
           <p className="text-xs text-mute">Total always equals General + MPSC + Girls. Desks that are in use cannot be removed. Default distribution: 50 / 34 / 23 = 107 (seats 1–107, as per the floor plan).</p>
           <div className="flex gap-2"><Button onClick={() => save(`Desk configuration saved — ${total} desks.`)}>Save desk settings</Button><Button variant="secondary" onClick={() => setD({ ...d, desks: { general: 50, mpsc: 34, girls: 23, sections: 1 } })}>Use 50 / 34 / 23</Button></div></div>)}
-        {tab === 'fees' && (<div className="space-y-3">
-          {d.plans.map((p, i) => (
-            <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_64px_84px_36px] sm:grid-cols-[minmax(0,1fr)_90px_110px_auto] gap-2 items-end">
-              <Field label={i === 0 ? 'Plan name' : ''}><Input value={p.name} onChange={e => setD({ ...d, plans: d.plans.map(x => x.id === p.id ? { ...x, name: e.target.value } : x) })} /></Field>
-              <Field label={i === 0 ? 'Months' : ''}><Input type="number" min={1} value={p.months} onChange={e => setD({ ...d, plans: d.plans.map(x => x.id === p.id ? { ...x, months: num(e.target.value) } : x) })} /></Field>
-              <Field label={i === 0 ? 'Price (₹)' : ''}><Input type="number" min={0} value={p.price / 100} onChange={e => setD({ ...d, plans: d.plans.map(x => x.id === p.id ? { ...x, price: toPaise(e.target.value) } : x) })} /></Field>
-              <Button variant="ghost" aria-label="Remove plan" disabled={d.plans.length <= 1} onClick={() => setD({ ...d, plans: d.plans.filter(x => x.id !== p.id) })}><Trash2 size={16} className="text-bad" /></Button>
-            </div>))}
-          <div className="text-xs text-mute">Fees now follow the desk tariff (see fees.ts). Old plan prices are only a fallback. Preview: {d.plans.map(p => `${p.name} ${inr(p.price)}`).join(' · ')}</div>
-          <div className="flex gap-2"><Button variant="secondary" icon={<Plus size={14} />} onClick={() => setD({ ...d, plans: [...d.plans, { id: 'p' + Date.now(), name: 'New plan', months: 1, price: 100000 }] })}>Add plan</Button><Button onClick={() => save('Fee plans saved.')}>Save fee plans</Button></div></div>)}
+        {tab === 'fees' && (<div className="space-y-4">
+          <div className="text-sm text-mute">Monthly fee depends on the desk (seat number). Morning and Night shifts pay the same. These are the fees the app charges.</div>
+          <div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-sm"><thead><tr>{['Section', 'Type', 'Seat numbers', '1 month', '3 months'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
+            <tbody>{tariffTable().map(r => <tr key={r.category + r.seats} className="border-t border-line"><td className="td font-semibold">{r.category}</td><td className="td"><Badge tone={r.type === 'Premium' ? 'orange' : 'gray'}>{r.type}</Badge></td><td className="td">{r.seats}</td><td className="td font-semibold">{inr(r.monthly)}</td><td className="td">{inr(r.quarter)}</td></tr>)}</tbody></table></div>
+          <div className="grid sm:grid-cols-2 gap-2 text-sm">
+            <div className="rounded-lg bg-tint px-3 py-2 flex justify-between"><span>Without desk (waiting list)</span><b>{inr(NO_DESK_FEE)} / month</b></div>
+            <div className="rounded-lg bg-tint px-3 py-2 flex justify-between"><span>Registration fee (once, not refundable)</span><b>{inr(REG_FEE)}</b></div>
+            <div className="rounded-lg bg-tint px-3 py-2 flex justify-between"><span>Deposit (refundable after 3 months)</span><b>{inr(DEPOSIT)}</b></div>
+            <div className="rounded-lg bg-tint px-3 py-2 flex justify-between"><span>3 months in one go</span><b>{inr(QUARTER_DISCOUNT)} off</b></div>
+          </div>
+          <p className="text-xs text-mute">Joining in the middle of a month: the first month is charged per day (monthly fee ÷ 30 × remaining days). Renewal always falls on the 1st; fee is due by the 3rd, late fee ₹30 per day after that. To change a price, the fee table in the app code has to be updated.</p></div>)}
         {tab === 'staff' && (<div className="space-y-3">{db.staff.map(s => <div key={s.id} className="flex items-center justify-between p-3 rounded-xl bg-tint"><div><div className="font-medium">{s.name}</div><div className="text-xs text-mute">{s.role}</div></div>{mode === 'demo' && <Badge tone="orange">Demo</Badge>}</div>)}<Link to="/admin/staff"><Button variant="secondary">Manage staff profiles</Button></Link></div>)}
         {tab === 'receipt' && (<div className="space-y-4"><Field label="Receipt number prefix" hint={`Example: ${d.receiptPrefix}${new Date().getFullYear()}0001. Applies to new receipts only.`}><Input value={d.receiptPrefix} maxLength={8} onChange={e => setD({ ...d, receiptPrefix: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} /></Field>
           <div className="text-sm text-mute">Business details on receipts come from the Institution tab.</div><Button disabled={!d.receiptPrefix} onClick={() => save('Receipt settings saved.')}>Save</Button></div>)}

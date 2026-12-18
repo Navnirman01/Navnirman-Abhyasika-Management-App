@@ -78,3 +78,26 @@ export function depositPolicy(startDate: string, today: string): { months: numbe
 
 /** Standard price of a plan (not prorated): months × monthly fee, ₹150 off for 3 months. Shown in the plan dropdowns. */
 export const planPrice = (monthly: number, months: number): number => Math.max(0, months * monthly - (months >= 3 ? QUARTER_DISCOUNT : 0));
+
+/** Seat ranges of the three desk categories (seats 1–107 of the floor plan). */
+const CATEGORY_SEATS = [
+  { key: 'general', label: 'General', from: 1, to: 50 },
+  { key: 'mpsc', label: 'MPSC', from: 51, to: 84 },
+  { key: 'girls', label: 'Girls', from: 85, to: 107 },
+] as const;
+export interface TariffRow { category: string; type: 'Premium' | 'Normal'; seats: string; monthly: number; quarter: number }
+/** The fee table shown in Settings → Fees. Built from seatFee(), so it can never differ from what the app charges. */
+export function tariffTable(): TariffRow[] {
+  const rows: TariffRow[] = [];
+  for (const c of CATEGORY_SEATS) {
+    let from: number = c.from;
+    for (let n: number = c.from; n <= c.to; n++) {
+      if (n === c.to || seatFee(n + 1) !== seatFee(n)) {
+        const monthly = seatFee(n);
+        rows.push({ category: c.label, type: monthly >= PREMIUM_FROM ? 'Premium' : 'Normal', seats: from === n ? String(n) : `${from} – ${n}`, monthly, quarter: planPrice(monthly, 3) });
+        from = n + 1;
+      }
+    }
+  }
+  return rows;
+}
