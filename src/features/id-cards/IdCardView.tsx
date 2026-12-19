@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, MessageCircle, Printer, Smartphone, Trash2 } from 'lucide-react';
+import { Copy, Download, MessageCircle, Printer, Smartphone, Trash2 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { Button, ConfirmDialog, Spinner } from '../../components/ui';
 import * as repo from '../../services/demo/repository';
@@ -8,11 +8,12 @@ import { useApp } from '../../contexts/AppContext';
 import { activeEnrollmentOf, admissionDate } from '../../services/demo/selectors';
 import { openWhatsApp } from '../../utils/whatsapp';
 import { WaFallback } from '../../components/WaFallback';
+import { createIdCardLink, idCardUrl } from '../../services/idCardLinks';
 import PhotoQrModal from './PhotoQrModal';
 import type { Student } from '../../types';
 
 export default function IdCardView({ student }: { student: Student }) {
-  const { db, act, toast } = useApp();
+  const { db, act, toast, branch } = useApp();
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [blank, setBlank] = useState(!student.photo);
@@ -35,9 +36,15 @@ export default function IdCardView({ student }: { student: Student }) {
     w.document.write(`<html><head><title>${student.id}</title><style>@page{size:54mm 85.6mm;margin:0}body{margin:0}img{width:54mm;height:85.6mm;display:block}</style></head><body><img src="${url()}" onload="setTimeout(()=>{print();close()},250)"></body></html>`);
     w.document.close(); log('Printed');
   };
-  const wa = () => {
-    const msg = `Hello ${student.name}, your ${inst.name} ID card (ID ${student.id}${en ? `, desk ${en.deskId || 'No desk'}` : ''}) is ready. Please collect it from the reception.`;
-    setWaMsg(msg); openWhatsApp(student.mobile, msg); toast('info', 'Opening the WhatsApp chat — attach the downloaded PDF there if needed.');
+  const msgWith = (link: string) => `Hello ${student.name}, your ${inst.name} ID card (ID ${student.id}${en ? `, desk ${en.deskId || 'No desk'}` : ''}) is ready.${link ? `\nView / download it here: ${link}` : ' Please collect it from the reception.'}`;
+  const makeLink = async (): Promise<string> => { try { return idCardUrl(await createIdCardLink(student.id, branch)); } catch (er) { toast('err', (er as Error).message + ' Sending without the card link.'); return ''; } };
+  const wa = async () => {
+    const msg = msgWith(await makeLink());
+    setWaMsg(msg); openWhatsApp(student.mobile, msg); toast('info', 'Opening the WhatsApp chat — press Send there.');
+  };
+  const copyLink = async () => {
+    const link = await makeLink(); if (!link) return;
+    try { await navigator.clipboard.writeText(link); toast('ok', 'ID card link copied.'); } catch { window.prompt('Copy this link:', link); }
   };
   return (
     <div className="flex flex-col items-center gap-4">
@@ -54,7 +61,8 @@ export default function IdCardView({ student }: { student: Student }) {
       <div className="flex flex-wrap justify-center gap-2">
         <Button variant="secondary" icon={<Printer size={16} />} onClick={print} disabled={!ready}>Print</Button>
         <Button icon={<Download size={16} />} onClick={pdf} disabled={!ready}>Download PDF</Button>
-        <Button variant="success" icon={<MessageCircle size={16} />} onClick={wa} disabled={!ready}>WhatsApp</Button>
+        <Button variant="success" icon={<MessageCircle size={16} />} onClick={wa} disabled={!ready}>WhatsApp (link)</Button>
+        <Button variant="secondary" icon={<Copy size={16} />} onClick={copyLink} disabled={!ready}>Copy link</Button>
       </div>
       {waMsg && <WaFallback mobile={student.mobile} text={waMsg} onCopied={() => toast('ok', 'Message copied.')} />}
       {del && <ConfirmDialog title="Delete photo?" confirmLabel="Yes, delete photo" danger onClose={() => setDel(false)} onConfirm={() => { act((d, by) => repo.removeStudentPhoto(d, by, student.id), 'Photo deleted.'); setDel(false); }} message={<>Delete the saved photo of <b>{student.name}</b>? The ID card will show no photo until a new one is uploaded.</>} />}

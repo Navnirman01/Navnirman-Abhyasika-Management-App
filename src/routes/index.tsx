@@ -5,6 +5,7 @@ import LoginPage from '../pages/LoginPage';
 import PhotoUploadPage from '../pages/PhotoUploadPage';
 import PublicReceiptPage from '../pages/PublicReceiptPage';
 import PublicAdmissionPage from '../pages/PublicAdmissionPage';
+import PublicIdCardPage from "../pages/PublicIdCardPage";
 import { Spinner } from '../components/ui';
 import { useApp } from '../contexts/AppContext';
 
@@ -40,6 +41,7 @@ export default function AppRoutes() {
         <Route path="/photo/:token" element={<PhotoUploadPage />} />
         <Route path="/r/:token" element={<PublicReceiptPage />} />
         <Route path="/a/:token" element={<PublicAdmissionPage />} />
+        <Route path="/c/:token" element={<PublicIdCardPage />} />
         <Route path="/admin" element={<Guard><AppLayout /></Guard>}>
           <Route index element={<Dashboard />} />
           <Route path="desks" element={<DeskOverview />} />

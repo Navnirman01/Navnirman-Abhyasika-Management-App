@@ -238,3 +238,17 @@ export async function getReceiptRaw(token: string): Promise<Record<string, unkno
   const d = data as Record<string, unknown> | null;
   return d && d.ok ? d : null;
 }
+
+// ---- Shareable ID-card links (database/idcard-links.sql) ----
+const NEEDS_IDCARD_SQL = ' (Run database/idcard-links.sql once in the Supabase SQL Editor.)';
+export async function createIdCardLink(studentId: string, b: Branch): Promise<string> {
+  const { data, error } = await sb().rpc('create_idcard_link', { p_student_id: pfxOf(b) + studentId });
+  if (error) throw new Error(friendly(error) + NEEDS_IDCARD_SQL);
+  return String(data);
+}
+export async function getIdCardRaw(token: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await sb().rpc('get_idcard', { p_token: token });
+  if (error) throw new Error(friendly(error));
+  const d = data as Record<string, unknown> | null;
+  return d && d.ok ? d : null;
+}
